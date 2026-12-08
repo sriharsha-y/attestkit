@@ -13,16 +13,20 @@ buildscript {
     }
 }
 
-rootProject.allprojects {
-    repositories {
-        mavenLocal() // for local development: `./gradlew publishToMavenLocal` in packages/android
-        google()
-        mavenCentral()
-    }
+// Until attestkit-android is on Maven Central, add mavenLocal() to your app's repositories
+// and run `./gradlew publishToMavenLocal` in packages/android (see docs/flutter.md).
+repositories {
+    google()
+    mavenCentral()
+    mavenLocal()
 }
 
 apply plugin: "com.android.library"
-apply plugin: "kotlin-android"
+// AGP 9+ compiles Kotlin itself and fails if kotlin-android is applied (unless built-in Kotlin is turned off).
+def agpMajor = com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION.tokenize('.')[0].toInteger()
+if (agpMajor < 9 || project.findProperty("android.builtInKotlin")?.toString() == "false") {
+    apply plugin: "kotlin-android"
+}
 
 android {
     namespace = "io.github.sriharshay.attestkit.flutter"
@@ -31,10 +35,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = "17"
     }
 
     sourceSets {

@@ -4,8 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
 import androidx.fragment.app.FragmentActivity
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
@@ -19,6 +17,7 @@ import io.github.sriharshay.attestkit.KeyAttestationClient
 import io.github.sriharshay.attestkit.KeyOptions
 import io.github.sriharshay.attestkit.PlayIntegrityClient
 import io.github.sriharshay.attestkit.UserAuthentication
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -55,6 +54,8 @@ class AttestkitPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activity
             try {
                 val value = block()
                 main.post { result.success(value) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: AttestKitException) {
                 main.post { result.error(e.code.name, e.message, null) }
             } catch (e: IllegalArgumentException) {
@@ -96,13 +97,12 @@ class AttestkitPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activity
             "signRequestWithPrompt" -> respond(result) {
                 val fa = activity as? FragmentActivity
                     ?: throw IllegalArgumentException("MainActivity must extend FlutterFragmentActivity to show the biometric prompt")
-                val subtitle = call.argument<String>("subtitle").orEmpty()
-                val info = BiometricPrompt.PromptInfo.Builder()
-                    .setTitle(call.str("title"))
-                    .apply { if (subtitle.isNotEmpty()) setSubtitle(subtitle) }
-                    .setNegativeButtonText(call.argument<String>("cancelText") ?: "Cancel")
-                    .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-                    .build()
+                val info = keys.promptInfo(
+                    call.str("title"),
+                    call.argument<String>("subtitle"),
+                    call.argument<String>("cancelText") ?: "Cancel",
+                    UserAuthentication(allowDeviceCredential = call.argument<Boolean>("allowDeviceCredential") ?: false),
+                )
                 val data = Binding.clientData(call.str("body"), Binding.decodeChallenge(call.str("challenge")))
                 Base64Url.encodeStandard(keys.signWithPrompt(fa, call.str("alias"), data, info))
             }

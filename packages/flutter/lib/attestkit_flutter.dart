@@ -87,7 +87,8 @@ class AttestKitAndroid {
     return _invoke<String>('signRequest', {'alias': alias, 'body': body, 'challenge': challenge});
   }
 
-  /// Shows the biometric prompt, then signs `body ‖ challenge` with a user-auth key.
+  /// Signs `body ‖ challenge` with a user-auth key, showing the system prompt when the key needs it.
+  /// Set [allowDeviceCredential] to match the key (honoured on Android 11+).
   /// Your MainActivity must extend FlutterFragmentActivity.
   static Future<String> signRequestWithPrompt(
     String alias,
@@ -96,6 +97,7 @@ class AttestKitAndroid {
     required String title,
     String subtitle = '',
     String cancelText = 'Cancel',
+    bool allowDeviceCredential = false,
   }) {
     _onlyOn(Platform.isAndroid, 'signRequestWithPrompt');
     return _invoke<String>('signRequestWithPrompt', {
@@ -105,6 +107,7 @@ class AttestKitAndroid {
       'title': title,
       'subtitle': subtitle,
       'cancelText': cancelText,
+      'allowDeviceCredential': allowDeviceCredential,
     });
   }
 
