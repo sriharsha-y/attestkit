@@ -18,6 +18,8 @@ class BindingTest {
             assertArrayEquals(data, Base64Url.decode(Base64Url.encode(data)))
         }
         assertEquals("-_8", Base64Url.encode(byteArrayOf(0xfb.toByte(), 0xff.toByte())))
+        assertEquals("+/8=", Base64Url.encodeStandard(byteArrayOf(0xfb.toByte(), 0xff.toByte())))
+        assertArrayEquals(byteArrayOf(0xfb.toByte(), 0xff.toByte()), Base64Url.decode("+/8="))
     }
 
     @Test

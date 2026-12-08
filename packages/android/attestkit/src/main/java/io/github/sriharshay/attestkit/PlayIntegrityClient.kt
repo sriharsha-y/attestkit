@@ -7,6 +7,8 @@ import com.google.android.play.core.integrity.StandardIntegrityManager.PrepareIn
 import com.google.android.play.core.integrity.StandardIntegrityManager.StandardIntegrityTokenProvider
 import com.google.android.play.core.integrity.StandardIntegrityManager.StandardIntegrityTokenRequest
 import com.google.android.play.core.integrity.model.StandardIntegrityErrorCode
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
@@ -33,29 +35,39 @@ class PlayIntegrityClient(context: Context) {
 
     /**
      * Requests a token bound to [requestHash] (use [Binding.requestHash]).
-     * Re-prepares once if Google reports the provider as invalid.
+     *
+     * Retries transient errors with exponential backoff (1s, 2s, 4s), and re-prepares once
+     * when Google reports the provider as invalid, as the error code reference recommends.
      */
     suspend fun requestToken(requestHash: String): String {
-        val p = mutex.withLock { provider } ?: throw AttestKitException(
+        var p = mutex.withLock { provider } ?: throw AttestKitException(
             AttestKitErrorCode.PLAY_INTEGRITY_NOT_PREPARED, "Call prepare() before requestToken()",
         )
-        return try {
-            request(p, requestHash)
-        } catch (e: StandardIntegrityException) {
-            if (e.errorCode != StandardIntegrityErrorCode.INTEGRITY_TOKEN_PROVIDER_INVALID) {
-                throw AttestKitException(AttestKitErrorCode.PLAY_INTEGRITY_FAILED, "Play Integrity error ${e.errorCode}", e)
-            }
-            val number = cloudProjectNumber!!
-            val fresh = mutex.withLock { createProvider(number).also { provider = it } }
+        var reprepared = false
+        var attempt = 0
+        while (true) {
             try {
-                request(fresh, requestHash)
-            } catch (e2: Exception) {
-                throw AttestKitException(AttestKitErrorCode.PLAY_INTEGRITY_FAILED, "Play Integrity failed after re-prepare", e2)
+                return request(p, requestHash)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: StandardIntegrityException) {
+                when {
+                    e.errorCode == StandardIntegrityErrorCode.INTEGRITY_TOKEN_PROVIDER_INVALID && !reprepared -> {
+                        reprepared = true
+                        val stale = p
+                        val number = cloudProjectNumber!!
+                        // If another caller already replaced the provider, reuse theirs (prepare is rate limited).
+                        p = mutex.withLock { provider.takeIf { it !== stale } ?: createProvider(number).also { provider = it } }
+                    }
+                    e.errorCode in TRANSIENT && attempt < MAX_RETRIES -> {
+                        delay(1000L shl attempt)
+                        attempt++
+                    }
+                    else -> throw AttestKitException(AttestKitErrorCode.PLAY_INTEGRITY_FAILED, "Play Integrity error ${e.errorCode}", e)
+                }
+            } catch (e: Exception) {
+                throw AttestKitException(AttestKitErrorCode.PLAY_INTEGRITY_FAILED, "Play Integrity request failed", e)
             }
-        } catch (e: AttestKitException) {
-            throw e
-        } catch (e: Exception) {
-            throw AttestKitException(AttestKitErrorCode.PLAY_INTEGRITY_FAILED, "Play Integrity request failed", e)
         }
     }
 
@@ -66,10 +78,25 @@ class PlayIntegrityClient(context: Context) {
         manager.prepareIntegrityToken(
             PrepareIntegrityTokenRequest.builder().setCloudProjectNumber(number).build(),
         ).await()
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         throw AttestKitException(AttestKitErrorCode.PLAY_INTEGRITY_FAILED, "Play Integrity prepare failed", e)
     }
 
     private suspend fun request(p: StandardIntegrityTokenProvider, requestHash: String): String =
         p.request(StandardIntegrityTokenRequest.builder().setRequestHash(requestHash).build()).await().token()
+
+    private companion object {
+        const val MAX_RETRIES = 3
+
+        /** Codes the StandardIntegrityErrorCode reference says to retry with exponential backoff. */
+        val TRANSIENT = setOf(
+            StandardIntegrityErrorCode.CLIENT_TRANSIENT_ERROR,
+            StandardIntegrityErrorCode.GOOGLE_SERVER_UNAVAILABLE,
+            StandardIntegrityErrorCode.INTERNAL_ERROR,
+            StandardIntegrityErrorCode.TOO_MANY_REQUESTS,
+            StandardIntegrityErrorCode.CANNOT_BIND_TO_SERVICE,
+        )
+    }
 }
