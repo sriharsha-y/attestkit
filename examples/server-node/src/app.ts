@@ -3,6 +3,9 @@
  * Shows how to wire @attestkit/verifier into HTTP endpoints for the example apps.
  * Before using any of this in production, read docs/production-checklist.md:
  * replace the in-memory stores, add authentication, rate limiting, logging and monitoring.
+ *
+ * IMPORTANT: `userId` is taken from the request body only to keep the example small. In a real
+ * service it must come from the authenticated session, or anyone could act as any user.
  */
 import Fastify, { FastifyInstance } from 'fastify';
 import {
@@ -41,7 +44,7 @@ export interface AppConfig {
 }
 
 interface AndroidDevice { publicKeyPem: string }
-interface IosDevice { publicKeyPem: string; counter: number }
+interface IosDevice { publicKeyPem: string; counter: number; development: boolean }
 
 export function buildApp(config: AppConfig): FastifyInstance {
   const app = Fastify({ logger: false, bodyLimit: 64 * 1024 });
@@ -49,6 +52,17 @@ export function buildApp(config: AppConfig): FastifyInstance {
   // In-memory "database" keyed by userId. Use a real database in production.
   const androidDevices = new Map<string, AndroidDevice>();
   const iosDevices = new Map<string, IosDevice>();
+  // Public key -> userId, so one device key can't be bound to two users (Apple's guidance).
+  const keyOwners = new Map<string, string>();
+
+  /** Refuses to replace an existing registration or to reuse a key bound to someone else. */
+  function bindKey(userId: string, publicKeyPem: string, existing: unknown): void {
+    const owner = keyOwners.get(publicKeyPem);
+    if (existing || (owner && owner !== userId)) {
+      throw Object.assign(new Error('Device already registered; re-registration needs step-up authentication'), { statusCode: 409 });
+    }
+    keyOwners.set(publicKeyPem, userId);
+  }
 
   if (config.devMode) {
     console.warn('WARNING: DEV_MODE is on. App Attest development attestations are accepted. Never use this in production.');
@@ -59,6 +73,7 @@ export function buildApp(config: AppConfig): FastifyInstance {
       return reply.status(err.code.startsWith('UPSTREAM') ? 502 : 401).send({ ok: false, code: err.code, message: err.message });
     }
     const status = (err as { statusCode?: number }).statusCode;
+    if (status === 409) return reply.status(409).send({ ok: false, code: 'ALREADY_REGISTERED', message: (err as Error).message });
     if (status && status < 500) return reply.status(status).send({ ok: false, code: 'BAD_REQUEST', message: (err as Error).message });
     console.error(err);
     return reply.status(500).send({ ok: false, code: 'INTERNAL' });
@@ -88,6 +103,7 @@ export function buildApp(config: AppConfig): FastifyInstance {
         signingCertDigests: a.signingCertDigests,
         revocationList: await a.getRevocationList(),
       });
+      bindKey(req.body.userId, result.publicKeyPem, androidDevices.get(req.body.userId));
       androidDevices.set(req.body.userId, { publicKeyPem: result.publicKeyPem });
       const { publicKeyPem: _omit, ...summary } = result;
       return { ok: true, device: summary };
@@ -116,7 +132,9 @@ export function buildApp(config: AppConfig): FastifyInstance {
       const expectedRequestHash = sha256(buildClientData(req.body.body, challenge)).toString('base64url');
       const payload = await decodePlayIntegrityToken(req.body.token, { packageName: a.packageName, getAccessToken: a.getAccessToken });
       const decision = evaluatePlayIntegrity(payload, { packageName: a.packageName, expectedRequestHash });
-      return reply.status(decision.ok ? 200 : 401).send({ ok: decision.ok, reasons: decision.reasons, verdict: decision.payload });
+      if (!decision.ok) req.log.warn({ reasons: decision.reasons }, 'Play Integrity rejected');
+      // Don't return the verdict itself: it would help attackers tune their setup.
+      return reply.status(decision.ok ? 200 : 401).send({ ok: decision.ok });
     },
   );
 
@@ -138,7 +156,8 @@ export function buildApp(config: AppConfig): FastifyInstance {
         appleRoot: i.appleRoot,
         allowedEnvironments: config.devMode ? ['production', 'development'] : ['production'],
       });
-      iosDevices.set(req.body.userId, { publicKeyPem: result.publicKeyPem, counter: 0 });
+      bindKey(req.body.userId, result.publicKeyPem, iosDevices.get(req.body.userId));
+      iosDevices.set(req.body.userId, { publicKeyPem: result.publicKeyPem, counter: 0, development: result.environment === 'development' });
       return { ok: true, environment: result.environment };
     },
   );
@@ -159,6 +178,7 @@ export function buildApp(config: AppConfig): FastifyInstance {
         previousCounter: device.counter,
         teamId: i.teamId,
         bundleId: i.bundleId,
+        developmentKey: device.development,
       });
       device.counter = counter; // must be stored atomically in production
       return { ok: true };
