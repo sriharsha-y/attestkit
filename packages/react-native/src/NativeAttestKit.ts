@@ -21,7 +21,15 @@ export interface Spec extends TurboModule {
     allowDeviceCredential: boolean,
   ): Promise<string[]>;
   signRequest(alias: string, body: string, challenge: string): Promise<string>;
-  signRequestWithPrompt(alias: string, body: string, challenge: string, title: string, subtitle: string, cancelText: string): Promise<string>;
+  signRequestWithPrompt(
+    alias: string,
+    body: string,
+    challenge: string,
+    title: string,
+    subtitle: string,
+    cancelText: string,
+    allowDeviceCredential: boolean,
+  ): Promise<string>;
   deleteKey(alias: string): Promise<void>;
 
   // ---- iOS: App Attest ----

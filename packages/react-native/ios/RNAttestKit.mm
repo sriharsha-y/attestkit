@@ -40,7 +40,7 @@ RCT_EXPORT_MODULE(AttestKit)
 - (void)requestPlayIntegrityToken:(NSString *)body challenge:(NSString *)challenge resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject { [self unsupported:reject]; }
 - (void)generateAttestedKey:(NSString *)alias challenge:(NSString *)challenge preferStrongBox:(BOOL)preferStrongBox userAuthTimeoutSeconds:(double)userAuthTimeoutSeconds allowDeviceCredential:(BOOL)allowDeviceCredential resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject { [self unsupported:reject]; }
 - (void)signRequest:(NSString *)alias body:(NSString *)body challenge:(NSString *)challenge resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject { [self unsupported:reject]; }
-- (void)signRequestWithPrompt:(NSString *)alias body:(NSString *)body challenge:(NSString *)challenge title:(NSString *)title subtitle:(NSString *)subtitle cancelText:(NSString *)cancelText resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject { [self unsupported:reject]; }
+- (void)signRequestWithPrompt:(NSString *)alias body:(NSString *)body challenge:(NSString *)challenge title:(NSString *)title subtitle:(NSString *)subtitle cancelText:(NSString *)cancelText allowDeviceCredential:(BOOL)allowDeviceCredential resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject { [self unsupported:reject]; }
 - (void)deleteKey:(NSString *)alias resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject { [self unsupported:reject]; }
 
 #pragma mark - App Attest

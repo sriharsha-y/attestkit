@@ -26,7 +26,10 @@ export interface AttestedKeyOptions {
 export interface PromptOptions {
   title: string;
   subtitle?: string;
+  /** Shown when only biometrics are allowed. */
   cancelText?: string;
+  /** Must match the key: true if it was created with allowDeviceCredential (honoured on Android 11+). */
+  allowDeviceCredential?: boolean;
 }
 
 function onlyOn(os: 'android' | 'ios', name: string): void {
@@ -65,10 +68,18 @@ export const android = {
     return Native.signRequest(alias, body, challenge);
   },
 
-  /** Shows the biometric prompt, then signs `body ‖ challenge` with a user-auth key. */
+  /** Signs `body ‖ challenge` with a user-auth key, showing the system prompt when the key needs it. */
   signRequestWithPrompt(alias: string, body: string, challenge: string, prompt: PromptOptions): Promise<string> {
     onlyOn('android', 'signRequestWithPrompt');
-    return Native.signRequestWithPrompt(alias, body, challenge, prompt.title, prompt.subtitle ?? '', prompt.cancelText ?? 'Cancel');
+    return Native.signRequestWithPrompt(
+      alias,
+      body,
+      challenge,
+      prompt.title,
+      prompt.subtitle ?? '',
+      prompt.cancelText ?? 'Cancel',
+      prompt.allowDeviceCredential ?? false,
+    );
   },
 
   deleteKey(alias: string): Promise<void> {

@@ -5,15 +5,19 @@ buildscript {
 }
 
 apply plugin: "com.android.library"
-apply plugin: "org.jetbrains.kotlin.android"
+// AGP 9+ compiles Kotlin itself and fails if kotlin-android is applied (unless built-in Kotlin is turned off).
+def agpMajor = com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION.tokenize('.')[0].toInteger()
+if (agpMajor < 9 || project.findProperty("android.builtInKotlin")?.toString() == "false") {
+    apply plugin: "org.jetbrains.kotlin.android"
+}
 apply plugin: "com.facebook.react"
 
 android {
     namespace "io.github.sriharshay.attestkit.reactnative"
-    compileSdkVersion safeExtGet("compileSdkVersion", 35)
+    compileSdk safeExtGet("compileSdkVersion", 35)
 
     defaultConfig {
-        minSdkVersion safeExtGet("minSdkVersion", 24)
+        minSdk safeExtGet("minSdkVersion", 24)
     }
 
     compileOptions {
@@ -22,11 +26,8 @@ android {
     }
 }
 
-repositories {
-    mavenLocal() // for local development: `./gradlew publishToMavenLocal` in packages/android
-    google()
-    mavenCentral()
-}
+// Until attestkit-android is on Maven Central, add mavenLocal() to your app's repositories
+// and run `./gradlew publishToMavenLocal` in packages/android (see docs/react-native.md).
 
 dependencies {
     implementation "com.facebook.react:react-android"

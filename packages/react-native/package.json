@@ -55,6 +55,13 @@
     "jsSrcsDir": "src",
     "android": {
       "javaPackageName": "io.github.sriharshay.attestkit.reactnative"
+    },
+    "ios": {
+      "modules": {
+        "AttestKit": {
+          "className": "RNAttestKit"
+        }
+      }
     }
   }
 }

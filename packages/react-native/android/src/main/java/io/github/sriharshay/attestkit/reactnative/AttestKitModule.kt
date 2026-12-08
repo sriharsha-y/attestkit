@@ -1,6 +1,5 @@
 package io.github.sriharshay.attestkit.reactnative
 
-import androidx.biometric.BiometricPrompt
 import androidx.fragment.app.FragmentActivity
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -13,6 +12,7 @@ import io.github.sriharshay.attestkit.KeyAttestationClient
 import io.github.sriharshay.attestkit.KeyOptions
 import io.github.sriharshay.attestkit.PlayIntegrityClient
 import io.github.sriharshay.attestkit.UserAuthentication
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,6 +35,8 @@ class AttestKitModule(reactContext: ReactApplicationContext) : NativeAttestKitSp
         scope.launch {
             try {
                 promise.resolve(block())
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: AttestKitException) {
                 promise.reject(e.code.name, e.message, e)
             } catch (e: IllegalArgumentException) {
@@ -87,16 +89,12 @@ class AttestKitModule(reactContext: ReactApplicationContext) : NativeAttestKitSp
         title: String,
         subtitle: String,
         cancelText: String,
+        allowDeviceCredential: Boolean,
         promise: Promise,
     ) = launchPromise(promise) {
         val activity = reactApplicationContext.currentActivity as? FragmentActivity
             ?: throw IllegalArgumentException("No foreground FragmentActivity to show the prompt")
-        val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(title)
-            .apply { if (subtitle.isNotEmpty()) setSubtitle(subtitle) }
-            .setNegativeButtonText(cancelText)
-            .setAllowedAuthenticators(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG)
-            .build()
+        val info = keys.promptInfo(title, subtitle, cancelText, UserAuthentication(allowDeviceCredential = allowDeviceCredential))
         val data = Binding.clientData(body, Binding.decodeChallenge(challenge))
         Base64Url.encodeStandard(keys.signWithPrompt(activity, alias, data, info))
     }
