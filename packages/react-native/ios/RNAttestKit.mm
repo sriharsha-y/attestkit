@@ -1,9 +1,10 @@
 #import "RNAttestKit.h"
 
-#if __has_include(<AttestKit/AttestKit-Swift.h>)
-#import <AttestKit/AttestKit-Swift.h>
+// Swift core compiled into this pod (see scripts/sync-ios-core.mjs).
+#if __has_include(<AttestKitReactNative/AttestKitReactNative-Swift.h>)
+#import <AttestKitReactNative/AttestKitReactNative-Swift.h>
 #else
-#import "AttestKit-Swift.h"
+#import "AttestKitReactNative-Swift.h"
 #endif
 
 static NSData *_Nullable ATKDecodeBase64URL(NSString *s)

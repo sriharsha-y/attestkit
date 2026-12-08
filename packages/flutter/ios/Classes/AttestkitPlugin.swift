@@ -1,4 +1,3 @@
-import AttestKit
 import Flutter
 import Foundation
 
@@ -10,7 +9,7 @@ public class AttestkitPlugin: NSObject, FlutterPlugin {
 
     private func fail(_ result: @escaping FlutterResult, _ error: Error) {
         let e = (error as? AttestKitError) ?? .underlying(error.localizedDescription)
-        DispatchQueue.main.async { result(FlutterError(code: e.code, message: "\(e)", details: nil)) }
+        DispatchQueue.main.async { result(FlutterError(code: e.code, message: e.message, details: nil)) }
     }
 
     private func ok(_ result: @escaping FlutterResult, _ value: Any?) {
