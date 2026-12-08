@@ -130,3 +130,27 @@ describe('verifyAndroidKeyAttestation', () => {
     expect(code(() => verifyDeviceSignature({ publicKeyPem: r.publicKeyPem, data: tampered, signature }))).toBe('SIGNATURE_INVALID');
   });
 });
+
+describe('validity periods', () => {
+  const past = { notBefore: new Date(Date.now() - 900 * 86_400_000), notAfter: new Date(Date.now() - 400 * 86_400_000) };
+
+  it('rejects an expired leaf under a non-legacy root', async () => {
+    const { chain } = await chainFor({ challenge, signingDigest: digest, ...past });
+    expect(code(() => verifyAndroidKeyAttestation(base(chain)))).toBe('CERT_EXPIRED');
+  });
+
+  it('accepts an expired factory-provisioned chain under the legacy root (Google guidance)', async () => {
+    const legacy = await newPki('Legacy', ', 2.5.4.5=f92009e853b6b045');
+    const { leaf } = await androidLeaf(legacy, { challenge, signingDigest: digest, ...past });
+    const chain = [der(leaf), der(legacy.inter), der(legacy.root)];
+    const r = verifyAndroidKeyAttestation({ ...base(chain), trustedRoots: [der(legacy.root)] });
+    expect(r.bootState).toBe('Verified');
+  });
+});
+
+describe('user auth', () => {
+  it('treats userAuthType 0 as no user authentication', async () => {
+    const { chain } = await chainFor({ challenge, signingDigest: digest, userAuthType: 0 });
+    expect(verifyAndroidKeyAttestation(base(chain)).userAuth.required).toBe(false);
+  });
+});

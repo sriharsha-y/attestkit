@@ -28,16 +28,22 @@ function spki(cert: X509Certificate): Buffer {
 }
 
 /**
- * Verifies an ordered chain (leaf first, root last):
- * each certificate is signed by the next, the last is self-signed and its public
- * key matches one of the trusted roots, and every certificate is within its validity period.
+ * Verifies an ordered chain (leaf first, root last): the last certificate's public key
+ * matches a trusted root and is self-signed, each certificate is signed by the next, and
+ * (unless `checkValidity` is false) every certificate is within its validity period.
  */
 export function verifyChain(
   chain: X509Certificate[],
   trustedRoots: X509Certificate[],
-  opts: { now: Date; checkLeafValidity: boolean },
+  opts: { now: Date; checkValidity: boolean },
 ): void {
   if (chain.length < 2) throw new AttestKitError('CHAIN_INVALID', 'Certificate chain is too short');
+
+  // Cheapest and most decisive check first: is this our root at all?
+  const rootKey = spki(chain[chain.length - 1]!);
+  if (!trustedRoots.some((r) => bytesEqual(spki(r), rootKey))) {
+    throw new AttestKitError('ROOT_UNTRUSTED', 'Chain does not end in a trusted root');
+  }
 
   for (let i = 0; i < chain.length; i++) {
     const cert = chain[i]!;
@@ -45,18 +51,13 @@ export function verifyChain(
     if (!cert.verify(issuer.publicKey)) {
       throw new AttestKitError('CHAIN_INVALID', `Certificate #${i} is not signed by certificate #${i + 1 === chain.length ? i : i + 1}`);
     }
-    if (i > 0 || opts.checkLeafValidity) {
+    if (opts.checkValidity) {
       const notBefore = new Date(cert.validFrom);
       const notAfter = new Date(cert.validTo);
       if (opts.now < notBefore || opts.now > notAfter) {
         throw new AttestKitError('CERT_EXPIRED', `Certificate #${i} is outside its validity period`);
       }
     }
-  }
-
-  const rootKey = spki(chain[chain.length - 1]!);
-  if (!trustedRoots.some((r) => bytesEqual(spki(r), rootKey))) {
-    throw new AttestKitError('ROOT_UNTRUSTED', 'Chain does not end in a trusted root');
   }
 }
 

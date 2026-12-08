@@ -43,6 +43,13 @@ Use `buildClientData(body, challenge)` on the server to rebuild it from the body
 
 This package does not bundle root certificates. Run `npm run fetch-roots`, compare the printed fingerprints with Google's and Apple's published values, then load the files from your deployment. For Android, trust **every** current Google root (Google moved to a new ECDSA P-384 root in 2026).
 
+## Notes on the checks
+
+- **Old Android devices:** following Google's guidance, chains that end at the original RSA root (`SERIALNUMBER=f92009e853b6b045`) and have no Remote Key Provisioning extension are accepted even if expired (pre-2021 devices); revocation is still checked. Remote Key Provisioning chains always have their validity checked.
+- **Revocation:** `CachedRevocationList` refreshes per Google's `Cache-Control` header and refuses to serve a copy older than `maxStaleMs` (24 h by default).
+- **App Attest launch validation category** (iOS 27+): categories 0 and 7–9 are always rejected; by default only 2 (TestFlight) and 4 (App Store) are accepted, plus 3 (development signing) for development keys. Older OS versions don't send it; set `validationCategories.required` to insist.
+- **Not implemented yet:** verifying the App Attest receipt's signature (Apple asks servers to verify and store it), and macOS App Attest (it needs an extra key-policy check).
+
 ## Production notes
 
 - Back `ChallengeStore` with Redis (`GETDEL`) or a database; the in-memory store is for tests and examples.

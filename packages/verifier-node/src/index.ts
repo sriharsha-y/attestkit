@@ -23,6 +23,7 @@ export {
   GOOGLE_ATTESTATION_STATUS_URL,
   type RevocationList,
   type RevocationEntry,
+  type CachedRevocationOptions,
 } from './android/revocation.js';
 export {
   decodePlayIntegrityToken,
@@ -40,6 +41,8 @@ export {
   type AppAttestAttestationResult,
   type AppAttestAssertionOptions,
   type AppAttestEnvironment,
+  type AppAttestExtensions,
+  type ValidationCategoryPolicy,
 } from './apple/appAttest.js';
 export {
   refreshFraudMetricReceipt,

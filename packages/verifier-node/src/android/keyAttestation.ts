@@ -20,6 +20,8 @@ export type AndroidBootState = 'Verified' | 'SelfSigned' | 'Unverified' | 'Faile
 
 /** Provisioning information extension (present on Remote Key Provisioning chains). */
 const ID_PROVISIONING_INFO = '1.3.6.1.4.1.11129.2.1.30';
+/** Subject serial number of Google's original RSA attestation root. */
+const LEGACY_ROOT_SERIAL = 'f92009e853b6b045';
 
 export interface AndroidKeyAttestationOptions {
   /** Certificate chain from KeyStore.getCertificateChain(), leaf first. DER bytes or base64 strings. */
@@ -42,8 +44,6 @@ export interface AndroidKeyAttestationOptions {
   requireLockedBootloader?: boolean;
   /** Minimum OS patch level as YYYYMM (e.g. 202501). Optional. */
   minOsPatchLevel?: number;
-  /** Default: true. Set false only if you see real devices with placeholder leaf validity dates. */
-  checkLeafValidity?: boolean;
   now?: Date;
 }
 
@@ -119,7 +119,12 @@ export function verifyAndroidKeyAttestation(opts: AndroidKeyAttestationOptions):
 
   const ders = opts.certificateChain.map((c, i) => toBuffer(c, `certificateChain[${i}]`));
   const chain = ders.map((d, i) => parseCert(d, `certificateChain[${i}]`));
-  verifyChain(chain, parseRoots(opts.trustedRoots), { now, checkLeafValidity: opts.checkLeafValidity ?? true });
+  const hasProvisioningInfo = ders.some((d) => getExtension(d, ID_PROVISIONING_INFO) !== undefined);
+  // Google: keep trusting factory-provisioned chains under the legacy RSA root regardless of
+  // validity period (pre-2021 devices have expired certificates), but always check validity of
+  // Remote Key Provisioning chains, which carry the provisioning information extension.
+  const legacyFactoryChain = chain[chain.length - 1]!.subject.includes(LEGACY_ROOT_SERIAL) && !hasProvisioningInfo;
+  verifyChain(chain, parseRoots(opts.trustedRoots), { now, checkValidity: !legacyFactoryChain });
 
   if (opts.revocationList) {
     for (let i = 0; i < chain.length; i++) {
@@ -140,7 +145,14 @@ export function verifyAndroidKeyAttestation(opts: AndroidKeyAttestationOptions):
   }
   if (attIndex === -1) throw new AttestKitError('EXTENSION_MISSING', 'No key attestation extension in chain');
   if (attIndex !== 0) throw new AttestKitError('CHAIN_INVALID', 'Key attestation extension is not on the leaf certificate');
-  const provIndex = ders.findIndex((d) => getExtension(d, ID_PROVISIONING_INFO) !== undefined);
+  // "Find the nearest certificate to the root that contains the provisioning information extension."
+  let provIndex = -1;
+  for (let i = ders.length - 1; i >= 0; i--) {
+    if (getExtension(ders[i]!, ID_PROVISIONING_INFO) !== undefined) {
+      provIndex = i;
+      break;
+    }
+  }
   if (provIndex !== -1 && provIndex !== attIndex + 1) {
     throw new AttestKitError('CHAIN_INVALID', 'Provisioning info extension is not directly above the attestation certificate');
   }
@@ -180,8 +192,9 @@ export function verifyAndroidKeyAttestation(opts: AndroidKeyAttestationOptions):
     throw new AttestKitError('BOOTLOADER_UNLOCKED', 'Bootloader is unlocked');
   }
 
-  const osPatchLevel = (find(hw, 'osPatchLevel') ?? find(sw, 'osPatchLevel')) as number | undefined;
-  const vendorPatchLevel = (find(hw, 'vendorPatchLevel') ?? find(sw, 'vendorPatchLevel')) as number | undefined;
+  // Patch levels are only trusted from the hardware-enforced list.
+  const osPatchLevel = find(hw, 'osPatchLevel') as number | undefined;
+  const vendorPatchLevel = find(hw, 'vendorPatchLevel') as number | undefined;
   if (opts.minOsPatchLevel !== undefined) {
     // osPatchLevel is YYYYMM; vendor/boot levels are YYYYMMDD.
     if (osPatchLevel === undefined || osPatchLevel < opts.minOsPatchLevel) {
@@ -211,7 +224,8 @@ export function verifyAndroidKeyAttestation(opts: AndroidKeyAttestationOptions):
   const userAuthType = find(hw, 'userAuthType') as number | undefined;
   const authTimeout = find(hw, 'authTimeout') as number | undefined;
   const userAuth: AndroidUserAuth = {
-    required: !has(hw, 'noAuthRequired') && userAuthType !== undefined,
+    // userAuthType 0 means "none".
+    required: !has(hw, 'noAuthRequired') && (userAuthType ?? 0) !== 0,
     type: userAuthType,
     timeoutSeconds: authTimeout,
   };

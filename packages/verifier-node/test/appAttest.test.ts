@@ -70,10 +70,56 @@ describe('verifyAppAttestAssertion', () => {
     const clientData = buildClientData('{"payee":"X"}', Buffer.alloc(32, 1));
     const assertion = appAssertion(a.key, { appId, counter: 1, clientData });
 
-    expect(verifyAppAttestAssertion({ assertion, clientData, publicKeyPem, previousCounter: 0, teamId, bundleId })).toEqual({ counter: 1 });
+    expect(verifyAppAttestAssertion({ assertion, clientData, publicKeyPem, previousCounter: 0, teamId, bundleId })).toMatchObject({ counter: 1, extensions: {} });
     expect(code(() => verifyAppAttestAssertion({ assertion, clientData, publicKeyPem, previousCounter: 1, teamId, bundleId }))).toBe('COUNTER_INVALID');
     const otherBody = buildClientData('{"payee":"Y"}', Buffer.alloc(32, 1));
     expect(code(() => verifyAppAttestAssertion({ assertion, clientData: otherBody, publicKeyPem, previousCounter: 0, teamId, bundleId }))).toBe('SIGNATURE_INVALID');
     expect(code(() => verifyAppAttestAssertion({ assertion, clientData, publicKeyPem, previousCounter: 0, teamId: 'OTHER12345', bundleId }))).toBe('APP_ID_MISMATCH');
+  });
+});
+
+describe('App Attest extensions and malformed input', () => {
+  const base = (a: { attestation: Buffer; keyId: Buffer }) => ({ attestation: a.attestation, keyId: a.keyId.toString('base64'), challenge, teamId, bundleId, appleRoot: der(pki.root) });
+
+  it('reads the validation category and bundle version', async () => {
+    const a = await appAttestation(pki, { appId, challenge, extensions: { apple_validation_category_01: 4, apple_bundle_version_01: '1.2.3' } });
+    expect(verifyAppAttestAttestation(base(a)).extensions).toEqual({ validationCategory: 4, bundleVersion: '1.2.3' });
+  });
+
+  it('rejects invalid and disallowed categories', async () => {
+    for (const c of [0, 3, 7, 9]) {
+      const a = await appAttestation(pki, { appId, challenge, extensions: { apple_validation_category_01: c } });
+      expect(code(() => verifyAppAttestAttestation(base(a)))).toBe('ENVIRONMENT_REJECTED');
+    }
+  });
+
+  it('can require the category', async () => {
+    const a = await appAttestation(pki, { appId, challenge });
+    expect(code(() => verifyAppAttestAttestation({ ...base(a), validationCategories: { required: true } }))).toBe('ENVIRONMENT_REJECTED');
+  });
+
+  it('checks the category on assertions too', async () => {
+    const a = await appAttestation(pki, { appId, challenge });
+    const { publicKeyPem } = verifyAppAttestAttestation(base(a));
+    const clientData = buildClientData('{}', Buffer.alloc(32, 1));
+    const good = appAssertion(a.key, { appId, counter: 1, clientData, extensions: { validationCategory: 4 } });
+    expect(verifyAppAttestAssertion({ assertion: good, clientData, publicKeyPem, previousCounter: 0, teamId, bundleId }).extensions.validationCategory).toBe(4);
+    const bad = appAssertion(a.key, { appId, counter: 2, clientData, extensions: { validationCategory: 8 } });
+    expect(code(() => verifyAppAttestAssertion({ assertion: bad, clientData, publicKeyPem, previousCounter: 1, teamId, bundleId }))).toBe('ENVIRONMENT_REJECTED');
+  });
+
+  it('rejects a tampered assertion signature', async () => {
+    const a = await appAttestation(pki, { appId, challenge });
+    const { publicKeyPem } = verifyAppAttestAttestation(base(a));
+    const clientData = buildClientData('{}', Buffer.alloc(32, 1));
+    const other = await appAttestation(pki, { appId, challenge });
+    const forged = appAssertion(other.key, { appId, counter: 1, clientData });
+    expect(code(() => verifyAppAttestAssertion({ assertion: forged, clientData, publicKeyPem, previousCounter: 0, teamId, bundleId }))).toBe('SIGNATURE_INVALID');
+  });
+
+  it('rejects non-byte CBOR fields cleanly', async () => {
+    const { encode } = await import('cbor-x');
+    const bad = Buffer.from(encode({ fmt: 'apple-appattest', attStmt: { x5c: [12345, 1], receipt: Buffer.alloc(1) }, authData: Buffer.alloc(40) }));
+    expect(code(() => verifyAppAttestAttestation({ attestation: bad, keyId: 'AA', challenge, teamId, bundleId, appleRoot: der(pki.root) }))).toBe('INVALID_INPUT');
   });
 });

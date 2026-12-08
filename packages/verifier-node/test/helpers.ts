@@ -64,11 +64,12 @@ export interface Pki {
   inter: x509.X509Certificate;
 }
 
-export async function newPki(name = 'Test'): Promise<Pki> {
+export async function newPki(name = 'Test', rootExtra = ''): Promise<Pki> {
   const rootKey = await newKey();
-  const root = await cert({ subject: `CN=${name} Root`, issuer: `CN=${name} Root`, key: rootKey, issuerKey: rootKey, ca: true });
+  const rootName = `CN=${name} Root${rootExtra}`;
+  const root = await cert({ subject: rootName, issuer: rootName, key: rootKey, issuerKey: rootKey, ca: true });
   const interKey = await newKey();
-  const inter = await cert({ subject: `CN=${name} Inter`, issuer: `CN=${name} Root`, key: interKey, issuerKey: rootKey, ca: true });
+  const inter = await cert({ subject: `CN=${name} Inter`, issuer: rootName, key: interKey, issuerKey: rootKey, ca: true });
   return { rootKey, root, interKey, inter };
 }
 
@@ -87,6 +88,7 @@ export interface AndroidLeafOptions {
   userAuthType?: number;
   authTimeout?: number;
   notAfter?: Date;
+  notBefore?: Date;
 }
 
 export async function androidLeaf(pki: Pki, o: AndroidLeafOptions): Promise<{ leaf: x509.X509Certificate; key: TestKey }> {
@@ -131,6 +133,7 @@ export async function androidLeaf(pki: Pki, o: AndroidLeafOptions): Promise<{ le
     issuerKey: pki.interKey,
     ca: false,
     notAfter: o.notAfter,
+    notBefore: o.notBefore,
     extensions: [new x509.Extension(id_ce_keyDescription, false, AsnConvert.serialize(kd))],
   });
   return { leaf, key };
@@ -148,7 +151,7 @@ export async function uncompressedPoint(key: TestKey): Promise<Buffer> {
   return Buffer.from(await webcrypto.subtle.exportKey('raw', key.keys.publicKey));
 }
 
-export function authData(opts: { appId: string; counter: number; aaguid?: Buffer; credentialId?: Buffer }): Buffer {
+export function authData(opts: { appId: string; counter: number; aaguid?: Buffer; credentialId?: Buffer; extensions?: Record<string, unknown> }): Buffer {
   const counter = Buffer.alloc(4);
   counter.writeUInt32BE(opts.counter);
   const parts = [sha256(Buffer.from(opts.appId)), Buffer.from([0x40]), counter];
@@ -157,17 +160,18 @@ export function authData(opts: { appId: string; counter: number; aaguid?: Buffer
     len.writeUInt16BE(opts.credentialId.length);
     parts.push(opts.aaguid, len, opts.credentialId, Buffer.from([0xa0]));
   }
+  if (opts.extensions) parts.push(Buffer.from(encode(opts.extensions)));
   return Buffer.concat(parts);
 }
 
 export const AAGUID_PROD = Buffer.concat([Buffer.from('appattest'), Buffer.alloc(7)]);
 export const AAGUID_DEV = Buffer.from('appattestdevelop');
 
-export async function appAttestation(pki: Pki, o: { appId: string; challenge: Buffer; aaguid?: Buffer; counter?: number; keyIdOverride?: Buffer }) {
+export async function appAttestation(pki: Pki, o: { appId: string; challenge: Buffer; aaguid?: Buffer; counter?: number; keyIdOverride?: Buffer; extensions?: Record<string, unknown> }) {
   const key = await newKey();
   const point = await uncompressedPoint(key);
   const keyId = sha256(point);
-  const ad = authData({ appId: o.appId, counter: o.counter ?? 0, aaguid: o.aaguid ?? AAGUID_PROD, credentialId: o.keyIdOverride ?? keyId });
+  const ad = authData({ appId: o.appId, counter: o.counter ?? 0, aaguid: o.aaguid ?? AAGUID_PROD, credentialId: o.keyIdOverride ?? keyId, extensions: o.extensions });
   const nonce = sha256(ad, sha256(o.challenge));
   const leaf = await cert({
     subject: 'CN=App Attest Key',
@@ -183,8 +187,8 @@ export async function appAttestation(pki: Pki, o: { appId: string; challenge: Bu
   return { key, keyId, attestation };
 }
 
-export function appAssertion(key: TestKey, o: { appId: string; counter: number; clientData: Buffer }): Buffer {
-  const ad = authData({ appId: o.appId, counter: o.counter });
+export function appAssertion(key: TestKey, o: { appId: string; counter: number; clientData: Buffer; extensions?: Record<string, unknown> }): Buffer {
+  const ad = authData({ appId: o.appId, counter: o.counter, extensions: o.extensions });
   const signature = sign('sha256', sha256(ad, sha256(o.clientData)), key.privateKey);
   return Buffer.from(encode({ signature, authenticatorData: ad }));
 }

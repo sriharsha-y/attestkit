@@ -1,5 +1,5 @@
 import { X509Certificate, createPublicKey, verify } from 'node:crypto';
-import { decode } from 'cbor-x';
+import { decode, decodeMultiple } from 'cbor-x';
 import { AttestKitError } from '../errors.js';
 import { BytesInput, bytesEqual, sha256, toBuffer } from '../encoding.js';
 import { getExtension, parseCert, parseRoots, verifyChain } from '../x509util.js';
@@ -24,7 +24,26 @@ export interface AppAttestAttestationOptions {
   appleRoot: string | Uint8Array;
   /** Environments to accept. Default ['production']. Add 'development' only in lower environments. */
   allowedEnvironments?: AppAttestEnvironment[];
+  /** See {@link ValidationCategoryPolicy}. */
+  validationCategories?: ValidationCategoryPolicy;
   now?: Date;
+}
+
+/**
+ * Apple's launch validation category, reported in the authenticator data `extensions` on
+ * recent OS versions (iOS 27+). 2 = TestFlight, 3 = development signing, 4 = App Store,
+ * 5 = Enterprise / ad-hoc, 6 = Developer ID, 10 = other. 0 is invalid and 7-9 are never acceptable.
+ */
+export interface ValidationCategoryPolicy {
+  /** Categories to accept when present. Default [2, 4] (TestFlight, App Store); [2, 3, 4] when development is allowed. */
+  allowed?: number[];
+  /** Reject when the category is missing (older OS versions don't send it). Default false. */
+  required?: boolean;
+}
+
+export interface AppAttestExtensions {
+  validationCategory?: number;
+  bundleVersion?: string;
 }
 
 export interface AppAttestAttestationResult {
@@ -32,8 +51,13 @@ export interface AppAttestAttestationResult {
   publicKeyPem: string;
   keyId: string;
   environment: AppAttestEnvironment;
-  /** Receipt for Apple's fraud metric endpoint. */
+  /**
+   * Receipt for Apple's fraud metric endpoint. Apple asks servers to verify and store it
+   * immediately; this library does not verify the receipt's PKCS#7 signature yet.
+   */
   receipt: Buffer;
+  /** Present on recent OS versions only. */
+  extensions: AppAttestExtensions;
 }
 
 interface AttestationObject {
@@ -48,17 +72,65 @@ interface AuthData {
   counter: number;
   aaguid?: Buffer;
   credentialId?: Buffer;
+  extensions: AppAttestExtensions;
+}
+
+const NEVER_ACCEPTABLE = new Set([0, 7, 8, 9]);
+
+/** Reads the optional `extensions` CBOR map. Apple's guide names the keys differently in the attestation and assertion sections, so both are read. */
+function readExtensions(value: unknown): AppAttestExtensions {
+  if (value === undefined) return {};
+  const get = (k: string): unknown => (value instanceof Map ? value.get(k) : (value as Record<string, unknown>)?.[k]);
+  if (!value || typeof value !== 'object') throw new AttestKitError('INVALID_INPUT', 'authenticator data extensions are malformed');
+  const category = get('apple_validation_category_01') ?? get('validationCategory');
+  const version = get('apple_bundle_version_01') ?? get('bundleVersion');
+  if (category !== undefined && (typeof category !== 'number' || !Number.isInteger(category))) {
+    throw new AttestKitError('INVALID_INPUT', 'validation category is malformed');
+  }
+  if (version !== undefined && typeof version !== 'string') throw new AttestKitError('INVALID_INPUT', 'bundle version is malformed');
+  return { validationCategory: category as number | undefined, bundleVersion: version as string | undefined };
+}
+
+function checkCategory(ext: AppAttestExtensions, policy: ValidationCategoryPolicy | undefined, devAllowed: boolean): void {
+  const c = ext.validationCategory;
+  if (c === undefined) {
+    if (policy?.required) throw new AttestKitError('ENVIRONMENT_REJECTED', 'Launch validation category is missing');
+    return;
+  }
+  const allowed = policy?.allowed ?? (devAllowed ? [2, 3, 4] : [2, 4]);
+  if (NEVER_ACCEPTABLE.has(c) || !allowed.includes(c)) {
+    throw new AttestKitError('ENVIRONMENT_REJECTED', `Launch validation category ${c} is not allowed`);
+  }
+}
+
+function bytes(v: unknown, field: string): Buffer {
+  if (!(v instanceof Uint8Array)) throw new AttestKitError('INVALID_INPUT', `${field} must be a byte string`);
+  return Buffer.from(v);
 }
 
 function parseAuthData(raw: Buffer, withCredential: boolean): AuthData {
   if (raw.length < 37) throw new AttestKitError('INVALID_INPUT', 'authenticatorData is too short');
-  const out: AuthData = { rpIdHash: raw.subarray(0, 32), flags: raw[32]!, counter: raw.readUInt32BE(33) };
+  const out: AuthData = { rpIdHash: raw.subarray(0, 32), flags: raw[32]!, counter: raw.readUInt32BE(33), extensions: {} };
+  let rest = raw.subarray(37);
   if (withCredential) {
     if (raw.length < 55) throw new AttestKitError('INVALID_INPUT', 'authenticatorData has no attested credential');
     out.aaguid = raw.subarray(37, 53);
     const len = raw.readUInt16BE(53);
     if (raw.length < 55 + len) throw new AttestKitError('INVALID_INPUT', 'credentialId is truncated');
     out.credentialId = raw.subarray(55, 55 + len);
+    rest = raw.subarray(55 + len);
+  }
+  if (rest.length) {
+    // Attestation: COSE public key, then the optional extensions map. Assertion: optional extensions map.
+    let items: unknown[];
+    try {
+      items = decodeMultiple(rest) as unknown[];
+    } catch {
+      throw new AttestKitError('INVALID_INPUT', 'authenticatorData trailing data is not valid CBOR');
+    }
+    const extIndex = withCredential ? 1 : 0;
+    if (items.length > extIndex + 1) throw new AttestKitError('INVALID_INPUT', 'authenticatorData has unexpected trailing data');
+    out.extensions = readExtensions(items[extIndex]);
   }
   return out;
 }
@@ -118,13 +190,15 @@ export function verifyAppAttestAttestation(opts: AppAttestAttestationOptions): A
   }
 
   // 1. Certificate chain: credCert -> intermediate(s) -> Apple App Attestation Root CA.
-  const chainDer = obj.attStmt.x5c.map((c) => Buffer.from(c));
+  const chainDer = obj.attStmt.x5c.map((c, i) => bytes(c, `x5c[${i}]`));
+  if (chainDer.length < 2) throw new AttestKitError('CHAIN_INVALID', 'x5c must contain the credential and intermediate certificates');
   const chain = chainDer.map((d, i) => parseCert(d, `x5c[${i}]`));
   const root = parseRoots([opts.appleRoot]);
-  verifyChain([...chain, root[0]!], root, { now, checkLeafValidity: true });
+  verifyChain([...chain, root[0]!], root, { now, checkValidity: true });
 
   // 2-4. nonce = SHA256(authData || clientDataHash) must equal the credCert extension.
-  const authDataRaw = Buffer.from(obj.authData);
+  const authDataRaw = bytes(obj.authData, 'authData');
+  const receipt = bytes(obj.attStmt.receipt, 'receipt');
   const clientDataHash = sha256(toBuffer(opts.challenge, 'challenge'));
   const nonce = sha256(authDataRaw, clientDataHash);
   const ext = getExtension(chainDer[0]!, OID_APPLE_NONCE);
@@ -155,12 +229,14 @@ export function verifyAppAttestAttestation(opts: AppAttestAttestationOptions): A
   if (!bytesEqual(ad.credentialId!, keyIdBytes)) {
     throw new AttestKitError('KEY_ID_MISMATCH', 'credentialId does not match keyId');
   }
+  checkCategory(ad.extensions, opts.validationCategories, environment === 'development');
 
   return {
     publicKeyPem: chain[0]!.publicKey.export({ type: 'spki', format: 'pem' }).toString(),
     keyId: keyIdBytes.toString('base64'),
     environment,
-    receipt: Buffer.from(obj.attStmt.receipt ?? []),
+    receipt,
+    extensions: ad.extensions,
   };
 }
 
@@ -175,10 +251,14 @@ export interface AppAttestAssertionOptions {
   previousCounter: number;
   teamId: string;
   bundleId: string;
+  /** See {@link ValidationCategoryPolicy}. Use the same policy as at attestation. */
+  validationCategories?: ValidationCategoryPolicy;
+  /** True if this key was attested in the development environment. */
+  developmentKey?: boolean;
 }
 
 /** Verifies an App Attest assertion. Returns the new counter, which you must store. */
-export function verifyAppAttestAssertion(opts: AppAttestAssertionOptions): { counter: number } {
+export function verifyAppAttestAssertion(opts: AppAttestAssertionOptions): { counter: number; extensions: AppAttestExtensions } {
   let obj: { signature?: Uint8Array; authenticatorData?: Uint8Array };
   try {
     obj = decode(toBuffer(opts.assertion, 'assertion'));
@@ -187,11 +267,12 @@ export function verifyAppAttestAssertion(opts: AppAttestAssertionOptions): { cou
   }
   if (!obj?.signature || !obj.authenticatorData) throw new AttestKitError('INVALID_INPUT', 'assertion has an unexpected format');
 
-  const authData = Buffer.from(obj.authenticatorData);
+  const authData = bytes(obj.authenticatorData, 'authenticatorData');
+  const signature = bytes(obj.signature, 'signature');
   const nonce = sha256(authData, sha256(opts.clientData));
   let ok = false;
   try {
-    ok = verify('sha256', nonce, createPublicKey(opts.publicKeyPem), Buffer.from(obj.signature));
+    ok = verify('sha256', nonce, createPublicKey(opts.publicKeyPem), signature);
   } catch {
     ok = false;
   }
@@ -202,5 +283,6 @@ export function verifyAppAttestAssertion(opts: AppAttestAssertionOptions): { cou
     throw new AttestKitError('APP_ID_MISMATCH', 'App ID hash does not match teamId.bundleId');
   }
   if (ad.counter <= opts.previousCounter) throw new AttestKitError('COUNTER_INVALID', 'Counter did not increase (possible replay)');
-  return { counter: ad.counter };
+  checkCategory(ad.extensions, opts.validationCategories, opts.developmentKey ?? false);
+  return { counter: ad.counter, extensions: ad.extensions };
 }

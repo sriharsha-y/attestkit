@@ -62,3 +62,21 @@ describe('decodePlayIntegrityToken', () => {
     expect(p).toEqual(good);
   });
 });
+
+describe('evaluatePlayIntegrity edge cases', () => {
+  it('rejects timestamps from the future', () => {
+    expect(evaluatePlayIntegrity(good, { ...policy, now: now - 120_000 }).reasons).toContain('token is not fresh');
+  });
+
+  it('supports the classic nonce path', () => {
+    const p: PlayIntegrityPayload = { ...good, requestDetails: { requestPackageName: 'com.example.app', nonce: 'n1', timestampMillis: now } };
+    expect(evaluatePlayIntegrity(p, { packageName: 'com.example.app', expectedNonce: 'n1', now }).ok).toBe(true);
+    expect(evaluatePlayIntegrity(p, { packageName: 'com.example.app', expectedNonce: 'n2', now }).ok).toBe(false);
+  });
+
+  it('rejects a different signing certificate or app package', () => {
+    expect(evaluatePlayIntegrity(good, { ...policy, certificateSha256Digests: ['other'] }).reasons).toContain('signing certificate digest does not match');
+    const p = { ...good, appIntegrity: { ...good.appIntegrity, packageName: 'com.evil' } };
+    expect(evaluatePlayIntegrity(p, policy).reasons).toContain('appIntegrity.packageName does not match');
+  });
+});
