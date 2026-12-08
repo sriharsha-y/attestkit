@@ -1,0 +1,53 @@
+# Flutter guide
+
+Requirements: Android 7.0+, iOS 14+.
+
+```yaml
+dependencies:
+  attestkit_flutter: ^0.1.0
+```
+
+Until the native SDKs are published: on Android run `cd packages/android && ./gradlew publishToMavenLocal`; on iOS add `pod 'AttestKit', :path => '<path to this repo>'` to `ios/Podfile`.
+
+For the optional biometric prompt on Android, `MainActivity` must extend `FlutterFragmentActivity`.
+
+## Register
+
+```dart
+import 'dart:io';
+import 'package:attestkit_flutter/attestkit_flutter.dart';
+
+final c = await api.challenge(); // { challengeId, challenge }
+
+if (Platform.isAndroid) {
+  final chain = await AttestKitAndroid.generateAttestedKey('device-key', c.challenge);
+  await api.post('/v1/android/register', {'userId': userId, 'challengeId': c.challengeId, 'certificateChain': chain});
+} else if (await AttestKitIos.isAppAttestSupported()) {
+  final keyId = await AttestKitIos.generateKey(); // persist it
+  final attestation = await AttestKitIos.attestKey(keyId, c.challenge);
+  await api.post('/v1/ios/register', {'userId': userId, 'challengeId': c.challengeId, 'keyId': keyId, 'attestation': attestation});
+}
+```
+
+## Each sensitive request
+
+```dart
+final body = jsonEncode({'payee': 'X', 'amount': 100});
+final c = await api.challenge();
+if (Platform.isAndroid) {
+  final signature = await AttestKitAndroid.signRequest('device-key', body, c.challenge);
+  // POST /v1/android/verify { userId, challengeId, body, signature }
+} else {
+  final assertion = await AttestKitIos.generateAssertion(keyId, body, c.challenge);
+  // POST /v1/ios/verify { userId, challengeId, body, assertion }
+}
+```
+
+Send `body` exactly as signed. Optional Play Integrity: `AttestKitAndroid.preparePlayIntegrity(projectNumber)` then `requestPlayIntegrityToken(body, challenge)`.
+
+## Optional user authentication
+
+- Android: `generateAttestedKey(alias, challenge, userAuthentication: const UserAuthentication())`, then `signRequestWithPrompt(alias, body, challenge, title: 'Confirm')`.
+- iOS: `createUserAuthKey(tag)`, then `signRequestWithUserAuthKey(tag, body, challenge, 'Confirm payment')`.
+
+Errors throw `AttestKitException` with a `code`.
