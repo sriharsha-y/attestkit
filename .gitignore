@@ -26,3 +26,8 @@ Pods/
 pubspec.lock
 packages/react-native/package-lock.json
 packages/react-native/lib/
+packages/flutter/example/android/
+packages/flutter/example/ios/
+packages/flutter/example/.metadata
+packages/flutter/example/test/
+packages/flutter/example/analysis_options.yaml
