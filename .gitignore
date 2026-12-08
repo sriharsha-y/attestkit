@@ -24,3 +24,5 @@ Pods/
 .flutter-plugins
 .flutter-plugins-dependencies
 pubspec.lock
+packages/react-native/package-lock.json
+packages/react-native/lib/

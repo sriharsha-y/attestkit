@@ -11,4 +11,5 @@ Pod::Spec.new do |s|
   s.swift_version = '5.9'
   s.source_files = 'packages/ios/Sources/AttestKit/**/*.swift'
   s.frameworks   = 'DeviceCheck', 'CryptoKit', 'LocalAuthentication', 'Security'
+  s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
 end

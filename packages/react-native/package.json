@@ -1,0 +1,60 @@
+{
+  "name": "@attestkit/react-native",
+  "version": "0.1.0",
+  "description": "App attestation for React Native: Google Play Integrity, Android Key Attestation and Apple App Attest. New Architecture (TurboModule).",
+  "license": "Apache-2.0",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "react-native": "src/index.ts",
+  "source": "src/index.ts",
+  "files": [
+    "src",
+    "lib",
+    "android",
+    "ios",
+    "AttestKitReactNative.podspec",
+    "!android/build",
+    "!**/__tests__"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "keywords": [
+    "react-native",
+    "app-attestation",
+    "play-integrity",
+    "key-attestation",
+    "app-attest",
+    "devicecheck",
+    "safetynet-replacement",
+    "mobile-security",
+    "device-integrity",
+    "turbomodule"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sriharsha-y/attestkit.git",
+    "directory": "packages/react-native"
+  },
+  "homepage": "https://github.com/sriharsha-y/attestkit/tree/main/docs/react-native.md",
+  "bugs": "https://github.com/sriharsha-y/attestkit/issues",
+  "peerDependencies": {
+    "react": "*",
+    "react-native": ">=0.76"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "react": "^19.0.0",
+    "react-native": "^0.88.2",
+    "typescript": "5.9.3"
+  },
+  "codegenConfig": {
+    "name": "RNAttestKitSpec",
+    "type": "modules",
+    "jsSrcsDir": "src",
+    "android": {
+      "javaPackageName": "io.github.sriharshay.attestkit.reactnative"
+    }
+  }
+}
