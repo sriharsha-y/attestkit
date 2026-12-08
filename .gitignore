@@ -1,0 +1,26 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+roots/
+.DS_Store
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+# iOS / Xcode
+.build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+Pods/
+# Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec.lock

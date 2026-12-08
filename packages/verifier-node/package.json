@@ -1,0 +1,71 @@
+{
+  "name": "@attestkit/verifier",
+  "version": "0.1.0",
+  "description": "Server-side verification for Google Play Integrity, Android Key Attestation and Apple App Attest. Node.js / TypeScript.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "fetch-roots": "node scripts/fetch-roots.mjs"
+  },
+  "keywords": [
+    "app-attestation",
+    "play-integrity",
+    "key-attestation",
+    "android-key-attestation",
+    "app-attest",
+    "apple-app-attest",
+    "devicecheck",
+    "safetynet-replacement",
+    "mobile-security",
+    "api-security",
+    "device-integrity",
+    "anti-tampering"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sriharsha-y/attestkit.git",
+    "directory": "packages/verifier-node"
+  },
+  "homepage": "https://github.com/sriharsha-y/attestkit#readme",
+  "bugs": "https://github.com/sriharsha-y/attestkit/issues",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@peculiar/asn1-android": "^3.1.0",
+    "@peculiar/asn1-schema": "^3.1.0",
+    "@peculiar/asn1-x509": "^3.1.0",
+    "cbor-x": "^1.6.9"
+  },
+  "peerDependencies": {
+    "google-auth-library": ">=9"
+  },
+  "peerDependenciesMeta": {
+    "google-auth-library": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@peculiar/x509": "^3.1.0",
+    "@types/node": "^22.0.0",
+    "google-auth-library": "^11.4.0",
+    "reflect-metadata": "^0.2.2",
+    "typescript": "5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,51 @@
+# @attestkit/verifier
+
+Server-side verification for **Google Play Integrity**, **Android Key Attestation** and **Apple App Attest** in Node.js / TypeScript. Part of [AttestKit](../../README.md).
+
+The mobile SDKs only *produce* proofs. This package is where trust is decided, so run it on your server, never on the device.
+
+```bash
+npm install @attestkit/verifier
+# only if you decode Play Integrity tokens:
+npm install google-auth-library
+```
+
+## What it checks
+
+| Function | Checks |
+|---|---|
+| `verifyAndroidKeyAttestation` | Chain signatures up to a trusted Google root, validity dates, revocation list, challenge, security level (TEE/StrongBox), verified boot, locked bootloader, optional patch level, package name, signing certificate. Returns the attested public key and any user-auth rule. |
+| `verifyDeviceSignature` | ECDSA P-256 signature made later with that attested key. |
+| `decodePlayIntegrityToken` + `evaluatePlayIntegrity` | Google decodes the token; your policy then checks request details first (package, requestHash/nonce, freshness), then app recognition, signing digest, device labels and licence. |
+| `verifyAppAttestAttestation` | Chain to Apple's App Attestation root, nonce, key ID, app ID (Team ID + bundle ID), counter 0, environment. Returns the public key and receipt. |
+| `verifyAppAttestAssertion` | Signature, app ID and an increasing counter. Returns the new counter to store. |
+| `issueChallenge` / `consumeChallenge` | Single-use, expiring challenges behind a `ChallengeStore` interface. |
+| `refreshFraudMetricReceipt` | Apple's fraud metric receipt exchange (304 and 404 handled). |
+
+Every failure throws `AttestKitError` with a stable `code`.
+
+## Binding convention
+
+All AttestKit SDKs bind a proof to a request the same way:
+
+```
+clientData = UTF-8(body) || challengeBytes
+```
+
+- Android signature: sign `clientData` (SHA256withECDSA).
+- Play Integrity: `requestHash = base64url(SHA-256(clientData))`.
+- App Attest assertion: `clientDataHash = SHA-256(clientData)`.
+- App Attest attestation and key attestation: the raw challenge (App Attest hashes it: `SHA-256(challenge)`).
+
+Use `buildClientData(body, challenge)` on the server to rebuild it from the body you received and the challenge you stored.
+
+## Trusted roots
+
+This package does not bundle root certificates. Run `npm run fetch-roots`, compare the printed fingerprints with Google's and Apple's published values, then load the files from your deployment. For Android, trust **every** current Google root (Google moved to a new ECDSA P-384 root in 2026).
+
+## Production notes
+
+- Back `ChallengeStore` with Redis (`GETDEL`) or a database; the in-memory store is for tests and examples.
+- Pass a real revocation list (`new CachedRevocationList()`); `false` is for tests only.
+- Store the App Attest counter after every successful assertion.
+- See the [production checklist](../../docs/production-checklist.md).
