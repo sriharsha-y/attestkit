@@ -12,7 +12,7 @@ import Foundation
 /// Only `attestKey` talks to Apple. Keys don't survive reinstall or restore; if the server or
 /// this API reports `invalidKey`, delete the saved key ID and start again.
 @available(iOS 14.0, macOS 11.0, *)
-public final class AppAttestClient {
+public final class AppAttestClient: @unchecked Sendable {
     public static let shared = AppAttestClient()
 
     private let service = DCAppAttestService.shared

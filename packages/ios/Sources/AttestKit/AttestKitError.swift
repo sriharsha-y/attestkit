@@ -25,4 +25,17 @@ public enum AttestKitError: Error, Equatable {
         case .underlying: return "FAILED"
         }
     }
+
+    /// A readable message for logs and for the cross-platform wrappers.
+    public var message: String {
+        switch self {
+        case .unsupported: return "App Attest or the Secure Enclave is not available on this device"
+        case .invalidKey: return "The key is unknown, already attested or was rejected; create a new key"
+        case .serverUnavailable: return "Apple's App Attest service is unavailable; retry later"
+        case .invalidInput(let detail): return detail
+        case .userCancelled: return "The user cancelled authentication"
+        case .keychain(let status): return "Keychain error \(status)"
+        case .underlying(let detail): return detail
+        }
+    }
 }
