@@ -4,7 +4,7 @@ Requirements: Android 7.0 (API 24)+. Play Integrity needs Google Play services a
 
 ```kotlin
 dependencies {
-    implementation("io.github.sriharsha-y:attestkit-android:0.1.0")
+    implementation("io.github.sriharsha-y:attestkit-android:0.1.1")
 }
 ```
 

@@ -1,5 +1,5 @@
 group = "io.github.sriharshay.attestkit.flutter"
-version = "0.1.0"
+version = "0.1.1"
 
 // The app's Android Gradle Plugin and Kotlin versions are used; this plugin doesn't pin them.
 // attestkit-android comes from Maven Central. To try unreleased SDK changes, run
@@ -41,6 +41,6 @@ kotlin {
 }
 
 dependencies {
-    implementation("io.github.sriharsha-y:attestkit-android:0.1.0")
+    implementation("io.github.sriharsha-y:attestkit-android:0.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 }

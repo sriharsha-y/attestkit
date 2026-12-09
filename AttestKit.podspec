@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name         = 'AttestKit'
-  s.version      = '0.1.0'
+  s.version      = '0.1.1'
   s.summary      = 'Apple App Attest for iOS: attested Secure Enclave keys and request assertions.'
   s.description  = 'AttestKit for iOS wraps Apple App Attest (DeviceCheck) and optional Face ID / Touch ID protected Secure Enclave keys, with a binding convention shared by the AttestKit server verifiers.'
   s.homepage     = 'https://github.com/sriharsha-y/attestkit'
