@@ -23,7 +23,6 @@ export type AttestKitErrorCode =
   | 'COUNTER_INVALID'
   | 'ENVIRONMENT_REJECTED'
   | 'SIGNATURE_INVALID'
-  | 'VERDICT_REJECTED'
   | 'UPSTREAM_ERROR';
 
 export class AttestKitError extends Error {

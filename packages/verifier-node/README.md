@@ -22,7 +22,7 @@ npm install google-auth-library
 | `issueChallenge` / `consumeChallenge` | Single-use, expiring challenges behind a `ChallengeStore` interface. |
 | `refreshFraudMetricReceipt` | Apple's fraud metric receipt exchange (304 and 404 handled). |
 
-Every failure throws `AttestKitError` with a stable `code`.
+Every verification failure throws `AttestKitError` with a stable `code`. The one exception is `evaluatePlayIntegrity`, which returns `{ ok, reasons }` so you can choose to step up instead of deny.
 
 ## Binding convention
 
