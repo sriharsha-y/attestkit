@@ -81,7 +81,9 @@ export async function decodePlayIntegrityToken(token: string, opts: DecodeOption
     // A truncated body or a proxy's HTML page: an upstream fault, like a timeout.
     throw new AttestKitError('UPSTREAM_ERROR', `Play Integrity response is not valid JSON: ${(err as Error).message}`);
   }
-  if (!body.tokenPayloadExternal) throw new AttestKitError('UPSTREAM_ERROR', 'Play Integrity response has no payload');
+  if (!body || typeof body !== 'object' || !body.tokenPayloadExternal) {
+    throw new AttestKitError('UPSTREAM_ERROR', 'Play Integrity response has no payload');
+  }
   return body.tokenPayloadExternal;
 }
 
