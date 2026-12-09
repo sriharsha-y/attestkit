@@ -73,6 +73,11 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm test
+      - name: npm package contents
+        run: |
+          npm pack --dry-run --workspace @attestkit/verifier 2>&1 | tee "$RUNNER_TEMP/pack.txt"
+          grep -q "dist/index.js" "$RUNNER_TEMP/pack.txt"
+          grep -q "LICENSE" "$RUNNER_TEMP/pack.txt"
 
   android:
     name: Android SDK
@@ -123,6 +128,12 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
+      - name: npm package contents
+        run: |
+          npm run build
+          npm pack --dry-run 2>&1 | tee "$RUNNER_TEMP/pack.txt"
+          grep -q "lib/index.js" "$RUNNER_TEMP/pack.txt"
+          grep -q "README.md" "$RUNNER_TEMP/pack.txt"
 
   flutter:
     name: Flutter plugin (Dart)
@@ -140,6 +151,8 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      - name: pub.dev package validation (fails on warnings, like the release)
+        run: flutter pub publish --dry-run
 
   flutter-example-android:
     name: Flutter example (Android build)

@@ -7,6 +7,8 @@
 //                                              ...and CHANGELOG.md has a dated "## 1.2.3" section
 //   node scripts/version.mjs set 1.2.3         write 1.2.3 everywhere
 //   node scripts/version.mjs notes 1.2.3       print that CHANGELOG.md section (release notes)
+//   node scripts/version.mjs changelog         copy CHANGELOG.md to packages/flutter (pub.dev
+//                                              shows the package's own CHANGELOG.md)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,6 +42,7 @@ const jsonTargets = [
   ['package-lock.json', ['packages', 'examples/server-node', 'dependencies', '@attestkit/verifier']],
 ];
 
+const FLUTTER_CHANGELOG = 'packages/flutter/CHANGELOG.md';
 const read = (f) => readFileSync(join(root, f), 'utf8');
 const write = (f, s) => writeFileSync(join(root, f), s);
 
@@ -99,6 +102,9 @@ if (cmd === 'check') {
     if (/unreleased/i.test(section.heading)) fail(`CHANGELOG.md still marks ${version} as unreleased`);
     if (!section.body) fail(`CHANGELOG.md section for ${version} is empty`);
   }
+  if (read(FLUTTER_CHANGELOG) !== read('CHANGELOG.md')) {
+    fail(`${FLUTTER_CHANGELOG} differs from CHANGELOG.md; run: node scripts/version.mjs changelog`);
+  }
   console.log(`all ${found.length} version fields are ${version}`);
 } else if (cmd === 'set') {
   if (!arg || !SEMVER.test(arg)) fail('usage: set <major.minor.patch>');
@@ -114,12 +120,15 @@ if (cmd === 'check') {
   }
   for (const [file, obj] of byFile) write(file, `${JSON.stringify(obj, null, 2)}\n`);
   console.log(`set ${textTargets.length + jsonTargets.length} version fields to ${arg}`);
-  console.log('next: add a "## ' + arg + ' (YYYY-MM-DD)" section to CHANGELOG.md');
+  console.log(`next: add a "## ${arg} (YYYY-MM-DD)" section to CHANGELOG.md, then run: node scripts/version.mjs changelog`);
 } else if (cmd === 'notes') {
   const version = (arg ?? '').replace(/^v/, '');
   const section = changelogSection(version);
   if (!section) fail(`CHANGELOG.md has no "## ${version}" section`);
   console.log(section.body);
+} else if (cmd === 'changelog') {
+  write(FLUTTER_CHANGELOG, read('CHANGELOG.md'));
+  console.log(`copied CHANGELOG.md to ${FLUTTER_CHANGELOG}`);
 } else {
-  fail('usage: version.mjs check [tag] [--release] | set <version> | notes <version>');
+  fail('usage: version.mjs check [tag] [--release] | set <version> | notes <version> | changelog');
 }
