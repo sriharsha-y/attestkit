@@ -38,6 +38,8 @@ export interface CachedRevocationOptions {
   maxStaleMs?: number;
   url?: string;
   fetchImpl?: typeof fetch;
+  /** Download timeout. Default 10 seconds. */
+  timeoutMs?: number;
   /** Called when a refresh fails but a still-acceptable cached copy is served. */
   onRefreshError?: (e: unknown) => void;
 }
@@ -80,7 +82,7 @@ export class CachedRevocationList {
   }
 
   private async refresh(): Promise<void> {
-    const res = await this.fetchImpl(this.url);
+    const res = await this.fetchImpl(this.url, { signal: AbortSignal.timeout(this.opts.timeoutMs ?? 10_000) });
     if (!res.ok) throw new AttestKitError('UPSTREAM_ERROR', `Revocation list download failed: HTTP ${res.status}`);
     const list = revocationListFromJson(await res.json());
     const maxAge = /max-age=(\d+)/.exec(res.headers.get('cache-control') ?? '')?.[1];

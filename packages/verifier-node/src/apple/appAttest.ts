@@ -6,6 +6,8 @@ import { getExtension, parseCert, parseRoots, verifyChain } from '../x509util.js
 
 /** credCert extension that carries the nonce. */
 const OID_APPLE_NONCE = '1.2.840.113635.100.8.2';
+/** macOS only: the key's access-policy hash (aclBlob). */
+const OID_APPLE_MACOS_ACL = '1.2.840.113635.100.8.6';
 const AAGUID_PRODUCTION = Buffer.concat([Buffer.from('appattest', 'ascii'), Buffer.alloc(7)]);
 const AAGUID_DEVELOPMENT = Buffer.from('appattestdevelop', 'ascii');
 
@@ -206,6 +208,11 @@ export function verifyAppAttestAttestation(opts: AppAttestAttestationOptions): A
   if (!bytesEqual(readNonceExtension(Buffer.from(ext)), nonce)) {
     throw new AttestKitError('NONCE_MISMATCH', 'Nonce does not match the challenge');
   }
+  // macOS keys need extra checks (the aclBlob policy and a signing-identifier RP ID) that this
+  // library doesn't implement, so they are rejected rather than half-verified.
+  if (getExtension(chainDer[0]!, OID_APPLE_MACOS_ACL)) {
+    throw new AttestKitError('ENVIRONMENT_REJECTED', 'macOS App Attest keys are not supported');
+  }
 
   // 5. keyId must be SHA256 of the credCert public key (uncompressed point).
   const keyIdBytes = toBuffer(opts.keyId, 'keyId');
@@ -253,8 +260,8 @@ export interface AppAttestAssertionOptions {
   bundleId: string;
   /** See {@link ValidationCategoryPolicy}. Use the same policy as at attestation. */
   validationCategories?: ValidationCategoryPolicy;
-  /** True if this key was attested in the development environment. */
-  developmentKey?: boolean;
+  /** The environment returned when this key was attested. Default 'production'. */
+  environment?: AppAttestEnvironment;
 }
 
 /** Verifies an App Attest assertion. Returns the new counter, which you must store. */
@@ -283,6 +290,6 @@ export function verifyAppAttestAssertion(opts: AppAttestAssertionOptions): { cou
     throw new AttestKitError('APP_ID_MISMATCH', 'App ID hash does not match teamId.bundleId');
   }
   if (ad.counter <= opts.previousCounter) throw new AttestKitError('COUNTER_INVALID', 'Counter did not increase (possible replay)');
-  checkCategory(ad.extensions, opts.validationCategories, opts.developmentKey ?? false);
+  checkCategory(ad.extensions, opts.validationCategories, opts.environment === 'development');
   return { counter: ad.counter, extensions: ad.extensions };
 }

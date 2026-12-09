@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { webcrypto, createPrivateKey, sign, KeyObject } from 'node:crypto';
 import * as x509 from '@peculiar/x509';
+export { x509 };
 import { AsnConvert, OctetString } from '@peculiar/asn1-schema';
 import {
   AttestationApplicationId,
@@ -167,7 +168,7 @@ export function authData(opts: { appId: string; counter: number; aaguid?: Buffer
 export const AAGUID_PROD = Buffer.concat([Buffer.from('appattest'), Buffer.alloc(7)]);
 export const AAGUID_DEV = Buffer.from('appattestdevelop');
 
-export async function appAttestation(pki: Pki, o: { appId: string; challenge: Buffer; aaguid?: Buffer; counter?: number; keyIdOverride?: Buffer; extensions?: Record<string, unknown> }) {
+export async function appAttestation(pki: Pki, o: { appId: string; challenge: Buffer; aaguid?: Buffer; counter?: number; keyIdOverride?: Buffer; extensions?: Record<string, unknown>; extraCertExtensions?: x509.Extension[] }) {
   const key = await newKey();
   const point = await uncompressedPoint(key);
   const keyId = sha256(point);
@@ -179,7 +180,7 @@ export async function appAttestation(pki: Pki, o: { appId: string; challenge: Bu
     key,
     issuerKey: pki.interKey,
     ca: false,
-    extensions: [new x509.Extension('1.2.840.113635.100.8.2', false, new Uint8Array(nonceExtension(nonce)))],
+    extensions: [new x509.Extension('1.2.840.113635.100.8.2', false, new Uint8Array(nonceExtension(nonce))), ...(o.extraCertExtensions ?? [])],
   });
   const attestation = Buffer.from(
     encode({ fmt: 'apple-appattest', attStmt: { x5c: [der(leaf), der(pki.inter)], receipt: Buffer.from('receipt') }, authData: ad }),

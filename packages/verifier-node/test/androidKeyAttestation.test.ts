@@ -45,6 +45,7 @@ describe('verifyAndroidKeyAttestation', () => {
     expect(r.securityLevel).toBe('TrustedEnvironment');
     expect(r.bootState).toBe('Verified');
     expect(r.deviceLocked).toBe(true);
+    expect(r.appIdTrusted).toBe(true);
     expect(r.packageNames).toEqual(['com.example.app']);
     expect(r.userAuth.required).toBe(false);
     expect(r.publicKeyPem).toContain('BEGIN PUBLIC KEY');
@@ -82,6 +83,8 @@ describe('verifyAndroidKeyAttestation', () => {
     expect(code(() => verifyAndroidKeyAttestation(base(a.chain)))).toBe('BOOT_STATE_REJECTED');
     const b = await chainFor({ challenge, signingDigest: digest, deviceLocked: false });
     expect(code(() => verifyAndroidKeyAttestation(base(b.chain)))).toBe('BOOTLOADER_UNLOCKED');
+    // Relaxed for testing: accepted, but the app checks are flagged as advisory.
+    expect(verifyAndroidKeyAttestation({ ...base(b.chain), requireLockedBootloader: false }).appIdTrusted).toBe(false);
   });
 
   it('rejects the wrong package and signing certificate', async () => {

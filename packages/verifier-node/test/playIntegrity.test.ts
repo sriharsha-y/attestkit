@@ -58,7 +58,7 @@ describe('decodePlayIntegrityToken', () => {
     }) as unknown as typeof fetch;
     const p = await decodePlayIntegrityToken('tok', { packageName: 'com.example.app', getAccessToken: async () => 'at', fetchImpl });
     expect(url).toBe('https://playintegrity.googleapis.com/v1/com.example.app:decodeIntegrityToken');
-    expect(JSON.parse(body)).toEqual({ integrity_token: 'tok' });
+    expect(JSON.parse(body)).toEqual({ integrityToken: 'tok' });
     expect(p).toEqual(good);
   });
 });
@@ -78,5 +78,41 @@ describe('evaluatePlayIntegrity edge cases', () => {
     expect(evaluatePlayIntegrity(good, { ...policy, certificateSha256Digests: ['other'] }).reasons).toContain('signing certificate digest does not match');
     const p = { ...good, appIntegrity: { ...good.appIntegrity, packageName: 'com.evil' } };
     expect(evaluatePlayIntegrity(p, policy).reasons).toContain('appIntegrity.packageName does not match');
+  });
+});
+
+describe('Play Integrity hardening', () => {
+  it('rejects Play Console test responses unless allowed', () => {
+    const t: PlayIntegrityPayload = { ...good, testingDetails: { isTestingResponse: true } };
+    expect(evaluatePlayIntegrity(t, policy).reasons).toContain('test response (Play Console testing) is not allowed');
+    expect(evaluatePlayIntegrity(t, { ...policy, allowTestingResponses: true }).ok).toBe(true);
+  });
+
+  it('enforces a minimum versionCode', () => {
+    const p: PlayIntegrityPayload = { ...good, appIntegrity: { ...good.appIntegrity, versionCode: '41' } };
+    expect(evaluatePlayIntegrity(p, { ...policy, minVersionCode: 42 }).ok).toBe(false);
+    expect(evaluatePlayIntegrity(p, { ...policy, minVersionCode: 41 }).ok).toBe(true);
+    expect(evaluatePlayIntegrity(good, { ...policy, minVersionCode: 1 }).ok).toBe(false);
+  });
+
+  it('maps HTTP failures to stable codes', async () => {
+    const decode = (status: number) =>
+      decodePlayIntegrityToken('tok', {
+        packageName: 'com.example.app',
+        getAccessToken: async () => 'at',
+        fetchImpl: (async () => new Response('{}', { status })) as unknown as typeof fetch,
+      });
+    await expect(decode(400)).rejects.toMatchObject({ code: 'TOKEN_INVALID' });
+    await expect(decode(403)).rejects.toMatchObject({ code: 'CONFIGURATION_ERROR' });
+    await expect(decode(429)).rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });
+    await expect(decode(503)).rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });
+  });
+
+  it('maps network failures and timeouts to UPSTREAM_ERROR', async () => {
+    const fetchImpl = (async (_u: string, init: RequestInit) =>
+      new Promise((_r, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason)))) as unknown as typeof fetch;
+    await expect(
+      decodePlayIntegrityToken('tok', { packageName: 'com.example.app', getAccessToken: async () => 'at', fetchImpl, timeoutMs: 10 }),
+    ).rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });
   });
 });

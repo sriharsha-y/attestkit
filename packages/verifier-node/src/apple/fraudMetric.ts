@@ -10,6 +10,8 @@ export interface FraudMetricOptions {
   authToken: string;
   environment: 'production' | 'development';
   fetchImpl?: typeof fetch;
+  /** Request timeout. Default 10 seconds. */
+  timeoutMs?: number;
 }
 
 export type FraudMetricResult =
@@ -24,11 +26,17 @@ export type FraudMetricResult =
 export async function refreshFraudMetricReceipt(opts: FraudMetricOptions): Promise<FraudMetricResult> {
   const f = opts.fetchImpl ?? fetch;
   const url = opts.environment === 'production' ? APP_ATTEST_DATA_PRODUCTION : APP_ATTEST_DATA_DEVELOPMENT;
-  const res = await f(url, {
-    method: 'POST',
-    headers: { authorization: opts.authToken },
-    body: Buffer.from(opts.receipt).toString('base64'),
-  });
+  let res: Response;
+  try {
+    res = await f(url, {
+      method: 'POST',
+      headers: { authorization: opts.authToken },
+      body: Buffer.from(opts.receipt).toString('base64'),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 10_000),
+    });
+  } catch (err) {
+    throw new AttestKitError('UPSTREAM_ERROR', `App Attest data request failed: ${(err as Error).message}`);
+  }
   if (res.status === 304) return { status: 'not-modified' };
   if (res.status === 404) return { status: 'no-data' };
   if (!res.ok) throw new AttestKitError('UPSTREAM_ERROR', `App Attest data request failed: HTTP ${res.status}`);
