@@ -66,12 +66,12 @@ val signature = keys.signWithPrompt(
 - `timeoutSeconds = 0`: every signature needs a fresh prompt. `N`: any authentication in the last N seconds unlocks the key.
 - The rule is fixed at creation and is visible to your server in the attestation (`result.userAuth`).
 - A key has one rule; apps wanting both silent and confirmed signing create two keys.
-- `promptInfo(...)` builds a prompt that matches the key (PIN allowed only if the key allows it, on Android 11+).
+- `promptInfo(...)` builds the prompt from the `UserAuthentication` you pass: use the same value as at key creation (the PIN is offered only if it allows it, on Android 11+).
 - `signWithPrompt` must run while the activity is resumed; for time-window keys it prompts only when the window has expired.
 
 ## Errors
 
-All failures throw `AttestKitException` with a `code` (`KEY_NOT_FOUND`, `USER_CANCELLED`, `PLAY_INTEGRITY_FAILED`, ...).
+All failures throw `AttestKitException` with a `code` from `AttestKitErrorCode` (`KEY_NOT_FOUND`, `USER_CANCELLED`, `PLAY_INTEGRITY_FAILED`, ...).
 
 ## Testing
 

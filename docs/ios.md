@@ -52,7 +52,7 @@ let publicKeyDER = try UserAuthKey.create(tag: "confirm-key", policy: .biometryC
 let signature = try UserAuthKey.signRequest(tag: "confirm-key", body: body, challenge: challenge, reason: "Confirm payment")
 ```
 
-Add `NSFaceIDUsageDescription` to Info.plist. `sign` blocks while the prompt is shown, so call it off the main thread. The key needs a device passcode and is deleted if the passcode is removed. The server verifies the signature with `verifyDeviceSignature`. Unlike Android, your server can't see the rule itself; it trusts that your app created the key with it.
+Add `NSFaceIDUsageDescription` to Info.plist. `sign` and `signRequest` block while the prompt is shown, so call it off the main thread. The key needs a device passcode and is deleted if the passcode is removed. The server verifies the signature with `verifyDeviceSignature`. Unlike Android, your server can't see the rule itself; it trusts that your app created the key with it.
 
 ## Errors
 

@@ -52,15 +52,16 @@ const decision = evaluatePlayIntegrity(payload, { packageName, expectedRequestHa
 
 ```ts
 const a = verifyAppAttestAttestation({ attestation, keyId, challenge, teamId, bundleId, appleRoot });
-// store a.publicKeyPem and counter 0; keep a.receipt for the fraud metric
+// store a.publicKeyPem, counter 0 and a.environment; keep a.receipt for the fraud metric
 
 const { counter } = verifyAppAttestAssertion({
   assertion, clientData: buildClientData(body, challenge),
   publicKeyPem, previousCounter, teamId, bundleId,
+  developmentKey: storedEnvironment === 'development',
 });
 // store counter
 ```
 
 ## Errors
 
-Every failure throws `AttestKitError` with a stable `code`; see `src/errors.ts`.
+Every verification failure throws `AttestKitError` with a stable `code` (see `src/errors.ts`), except `evaluatePlayIntegrity`, which returns `{ ok, reasons }`.
