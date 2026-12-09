@@ -1,6 +1,6 @@
 # React Native guide
 
-Requirements: React Native New Architecture, Android 7.0+, iOS 15+ (or your React Native version's minimum, if higher).
+Requirements: React Native 0.88+ with the New Architecture, Android 7.0+, iOS 15+ (or your React Native version's minimum, if higher).
 
 ```bash
 npm install @attestkit/react-native
@@ -57,12 +57,12 @@ Send `body` exactly as signed. Optional Play Integrity: `AttestKit.android.prepa
 
 | Platform | Codes |
 |---|---|
-| Android | `KEY_NOT_FOUND`, `KEY_GENERATION_FAILED`, `SIGNING_FAILED`, `USER_AUTH_REQUIRED`, `USER_AUTH_FAILED`, `USER_CANCELLED`, `PLAY_INTEGRITY_NOT_PREPARED`, `PLAY_INTEGRITY_FAILED`, `STRONGBOX_UNAVAILABLE`, `INVALID_INPUT`, `FAILED` |
+| Android | `INVALID_INPUT`, `KEY_NOT_FOUND`, `KEY_INVALIDATED`, `KEY_GENERATION_FAILED`, `SIGNING_FAILED`, `USER_AUTH_REQUIRED`, `USER_AUTH_FAILED`, `USER_CANCELLED`, `ACTIVITY_UNAVAILABLE`, `PLAY_INTEGRITY_NOT_PREPARED`, `PLAY_INTEGRITY_FAILED`, `FAILED` |
 | iOS | `UNSUPPORTED`, `INVALID_KEY`, `SERVER_UNAVAILABLE`, `INVALID_INPUT`, `USER_CANCELLED`, `KEYCHAIN_ERROR`, `FAILED` |
 | Both | `UNSUPPORTED_PLATFORM` when a platform-specific method is called on the other platform |
 
-A missing or invalidated key is `KEY_NOT_FOUND` on Android and `INVALID_KEY` on iOS: register again.
+A missing key is `KEY_NOT_FOUND` on Android; an unusable one (for example after biometrics changed) is `KEY_INVALIDATED`. On iOS both are `INVALID_KEY`. In each case, register again.
 
 ## Example app
 
-See [`packages/react-native/example`](../packages/react-native/example).
+See [`packages/react-native/example`](../packages/react-native/example) (**example only**, not production code).

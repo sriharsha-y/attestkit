@@ -28,6 +28,8 @@
     "fetch-roots": "node scripts/fetch-roots.mjs roots"
   },
   "keywords": [
+    "nodejs",
+    "typescript",
     "app-attestation",
     "play-integrity",
     "key-attestation",

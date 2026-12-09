@@ -22,6 +22,9 @@
   },
   "keywords": [
     "react-native",
+    "android",
+    "ios",
+    "attestation",
     "app-attestation",
     "play-integrity",
     "key-attestation",
@@ -41,7 +44,7 @@
   "bugs": "https://github.com/sriharsha-y/attestkit/issues",
   "peerDependencies": {
     "react": "*",
-    "react-native": ">=0.76"
+    "react-native": ">=0.88"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",
