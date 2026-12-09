@@ -115,7 +115,7 @@ class AttestKitAndroid {
   }
 
   /// Signs `body ‖ challenge` with a user-auth key, showing the system prompt when the key needs it.
-  /// Set [allowDeviceCredential] to match the key (honoured on Android 11+).
+  /// Set [allowDeviceCredential] to match the key (every-use keys: Android 11+; time-window keys: every version).
   /// Your MainActivity must extend FlutterFragmentActivity.
   static Future<String> signRequestWithPrompt(
     String alias,

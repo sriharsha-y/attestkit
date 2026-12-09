@@ -29,6 +29,9 @@ android {
 }
 
 kotlin {
+    // The Kotlin plugin otherwise adds kotlin-stdlib at its own version (2.3.x) to the published POM,
+    // which would force a newer stdlib, and its newer metadata, onto apps on older Kotlin compilers.
+    coreLibrariesVersion = "2.1.21"
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
         // Keep the published metadata readable by apps on older Kotlin compilers.

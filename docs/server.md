@@ -66,6 +66,15 @@ const { counter } = verifyAppAttestAssertion({
 // store counter
 ```
 
+**Optional Face ID / Touch ID key.** `UserAuthKey.create` returns the public key as DER (base64 through React Native and Flutter). Accept it only inside the body of an App Attest assertion that verifies against *that user's* registered App Attest key with a fresh challenge, bind it to that one user (refuse a key already registered to someone else), then store it as PEM for `verifyDeviceSignature`, which accepts only EC P-256 keys:
+
+```ts
+import { createPublicKey } from 'node:crypto';
+const publicKeyPem = createPublicKey({ key: Buffer.from(publicKeyDerBase64, 'base64'), format: 'der', type: 'spki' })
+  .export({ type: 'spki', format: 'pem' }).toString();
+// later: verifyDeviceSignature({ publicKeyPem, data: buildClientData(body, challenge), signature })
+```
+
 On iOS 27 and later, Apple adds the app's launch validation category and bundle version to the authenticator data; both results expose them as `extensions`. By default the verifier accepts TestFlight (2) and App Store (4) builds, plus development signing (3) when development is allowed, and rejects categories 0 and 7–9 always. Set `validationCategories: { allowed: [...] }` to change the list, or `required: true` to reject devices that don't send a category (older OS versions don't).
 
 ## Errors

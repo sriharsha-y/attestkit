@@ -37,6 +37,28 @@ describe('revocation list', () => {
     await expect(c.get(Date.now() + 20_000)).rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });
   });
 
+  it('waits retryAfterMs after a failed refresh before trying again', async () => {
+    let calls = 0;
+    let fail = false;
+    const fetchImpl = (async () => {
+      calls++;
+      return fail ? new Response('', { status: 503 }) : ok({ entries: {} }, 'max-age=1');
+    }) as unknown as typeof fetch;
+    const errors: unknown[] = [];
+    const c = new CachedRevocationList({ fetchImpl, retryAfterMs: 60_000, onRefreshError: (e) => errors.push(e) });
+    const t0 = Date.now();
+    await c.get(t0);
+    fail = true;
+    await c.get(t0 + 5_000); // fails, serves the cached copy
+    await c.get(t0 + 6_000); // within retryAfterMs: no new attempt
+    await c.get(t0 + 30_000);
+    expect(calls).toBe(2);
+    expect(errors.length).toBe(1);
+    fail = false;
+    await c.get(t0 + 70_000); // retry window over: refreshes again
+    expect(calls).toBe(3);
+  });
+
   it('fails when nothing was ever downloaded', async () => {
     const fetchImpl = (async () => new Response('', { status: 500 })) as unknown as typeof fetch;
     await expect(new CachedRevocationList({ fetchImpl }).get()).rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });

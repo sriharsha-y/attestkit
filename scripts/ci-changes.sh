@@ -22,12 +22,12 @@ else
       # CI itself changed: run everything.
       .github/workflows/* | scripts/ci-changes.sh)
         node=true android=true ios=true rn=true flutter=true ;;
-      # The version check and the sync check run in the Node job.
+      # The version and iOS-core sync checks run in the always-on versions job.
       scripts/version.mjs | scripts/sync-ios-core.mjs) node=true ;;
       package.json | package-lock.json | packages/verifier-node/* | examples/server-node/*) node=true ;;
       packages/android/* | scripts/check-maven-bundle.sh) android=true ;;
-      # The iOS core is copied into both wrappers: rebuild them, and run the sync check (Node job).
-      packages/ios/* | Package.swift | AttestKit.podspec) ios=true node=true rn=true flutter=true ;;
+      # The iOS core is copied into both wrappers: rebuild them.
+      packages/ios/* | Package.swift | AttestKit.podspec) ios=true rn=true flutter=true ;;
       packages/react-native/*) rn=true ;;
       packages/flutter/*) flutter=true ;;
     esac

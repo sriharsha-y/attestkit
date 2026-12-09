@@ -58,6 +58,7 @@ App Attest keys can't carry a user-auth rule. AttestKit offers a separate Secure
 ```swift
 let publicKeyDER = try UserAuthKey.create(tag: "confirm-key", policy: .biometryCurrentSet)
 // Vouch for it at registration: include publicKeyDER in the body of an App Attest assertion.
+// The server converts it to PEM for verifyDeviceSignature (see docs/server.md).
 
 let signature = try UserAuthKey.signRequest(tag: "confirm-key", body: body, challenge: challenge, reason: "Confirm payment")
 ```

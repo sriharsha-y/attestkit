@@ -28,7 +28,7 @@ export interface PromptOptions {
   subtitle?: string;
   /** Shown when only biometrics are allowed. */
   cancelText?: string;
-  /** Must match the key: true if it was created with allowDeviceCredential (honoured on Android 11+). */
+  /** Must match the key: true if it was created with allowDeviceCredential (every-use keys: Android 11+; time-window keys: every version). */
   allowDeviceCredential?: boolean;
 }
 

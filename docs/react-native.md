@@ -49,7 +49,7 @@ Send `body` exactly as signed. Optional Play Integrity: `AttestKit.android.prepa
 
 ## Optional user authentication
 
-- Android: `generateAttestedKey(alias, challenge, { userAuthentication: { timeoutSeconds: 0 } })`, then `signRequestWithPrompt(alias, body, challenge, { title: 'Confirm' })`. To also accept the PIN (Android 11+), set `allowDeviceCredential: true` inside `userAuthentication` and in the prompt options.
+- Android: `generateAttestedKey(alias, challenge, { userAuthentication: { timeoutSeconds: 0 } })`, then `signRequestWithPrompt(alias, body, challenge, { title: 'Confirm' })`. To also accept the PIN, set `allowDeviceCredential: true` inside `userAuthentication` and in the prompt options (every-use keys: Android 11+; time-window keys: every version).
 - iOS: `createUserAuthKey(tag)`, then `signRequestWithUserAuthKey(tag, body, challenge, 'Confirm payment')`.
 
 

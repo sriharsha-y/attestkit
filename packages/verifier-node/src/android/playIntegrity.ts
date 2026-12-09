@@ -74,8 +74,16 @@ export async function decodePlayIntegrityToken(token: string, opts: DecodeOption
     const code = s === 401 || s === 403 ? 'CONFIGURATION_ERROR' : s >= 400 && s < 500 && s !== 408 && s !== 429 ? 'TOKEN_INVALID' : 'UPSTREAM_ERROR';
     throw new AttestKitError(code, `Play Integrity decode failed: HTTP ${s}`);
   }
-  const body = (await res.json()) as { tokenPayloadExternal?: PlayIntegrityPayload };
-  if (!body.tokenPayloadExternal) throw new AttestKitError('UPSTREAM_ERROR', 'Play Integrity response has no payload');
+  let body: { tokenPayloadExternal?: PlayIntegrityPayload };
+  try {
+    body = (await res.json()) as typeof body;
+  } catch (err) {
+    // A truncated body or a proxy's HTML page: an upstream fault, like a timeout.
+    throw new AttestKitError('UPSTREAM_ERROR', `Play Integrity response is not valid JSON: ${(err as Error).message}`);
+  }
+  if (!body || typeof body !== 'object' || !body.tokenPayloadExternal) {
+    throw new AttestKitError('UPSTREAM_ERROR', 'Play Integrity response has no payload');
+  }
   return body.tokenPayloadExternal;
 }
 

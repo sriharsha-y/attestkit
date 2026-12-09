@@ -95,7 +95,7 @@ class AttestKitModule(reactContext: ReactApplicationContext) : NativeAttestKitSp
     ) = launchPromise(promise) {
         val activity = reactApplicationContext.currentActivity as? FragmentActivity
             ?: throw AttestKitException(AttestKitErrorCode.ACTIVITY_UNAVAILABLE, "No foreground FragmentActivity to show the prompt")
-        val info = keys.promptInfo(title, subtitle, cancelText, UserAuthentication(allowDeviceCredential = allowDeviceCredential))
+        val info = keys.promptInfoForKey(alias, title, subtitle, cancelText, allowDeviceCredential)
         val data = Binding.clientData(body, Binding.decodeChallenge(challenge))
         Base64Url.encodeStandard(keys.signWithPrompt(activity, alias, data, info))
     }

@@ -47,6 +47,10 @@ public enum UserAuthKey {
     /// Shows the system authentication prompt, then signs `data` (ECDSA P-256 over SHA-256, DER).
     /// Blocks until the user responds: call it off the main thread.
     public static func sign(tag: String, data: Data, reason: String) throws -> Data {
+        // LocalAuthentication raises an Objective-C exception (which Swift can't catch) for an empty reason.
+        guard !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw AttestKitError.invalidInput("reason must not be empty")
+        }
         let (blob, policy) = try load(tag: tag)
         let context = LAContext()
         // Biometry-only keys can't use the passcode, so hide the "Enter Password" fallback button.

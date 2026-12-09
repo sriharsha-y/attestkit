@@ -42,6 +42,11 @@ export interface CachedRevocationOptions {
   timeoutMs?: number;
   /** Called when a refresh fails but a still-acceptable cached copy is served. */
   onRefreshError?: (e: unknown) => void;
+  /**
+   * After a failed refresh, serve the cached copy for this long before trying again, so an
+   * outage doesn't add a download attempt (up to `timeoutMs`) to every call. Default 1 minute.
+   */
+  retryAfterMs?: number;
 }
 
 /**
@@ -53,25 +58,31 @@ export class CachedRevocationList {
   private fetchedAt = 0;
   private freshForMs: number;
   private inflight: Promise<void> | undefined;
+  private lastFailureAt = Number.NEGATIVE_INFINITY;
   private readonly maxStaleMs: number;
+  private readonly retryAfterMs: number;
   private readonly url: string;
   private readonly fetchImpl: typeof fetch;
 
   constructor(private readonly opts: CachedRevocationOptions = {}) {
     this.freshForMs = opts.ttlMs ?? 3_600_000;
     this.maxStaleMs = opts.maxStaleMs ?? 86_400_000;
+    this.retryAfterMs = opts.retryAfterMs ?? 60_000;
     this.url = opts.url ?? GOOGLE_ATTESTATION_STATUS_URL;
     this.fetchImpl = opts.fetchImpl ?? fetch;
   }
 
   async get(now = Date.now()): Promise<RevocationList> {
     if (this.list && now - this.fetchedAt < this.freshForMs) return this.list;
+    const stillAcceptable = this.list !== undefined && now - this.fetchedAt < this.maxStaleMs;
+    if (stillAcceptable && now - this.lastFailureAt < this.retryAfterMs) return this.list!;
     try {
       this.inflight ??= this.refresh().finally(() => {
         this.inflight = undefined;
       });
       await this.inflight;
     } catch (e) {
+      this.lastFailureAt = now;
       if (this.list && now - this.fetchedAt < this.maxStaleMs) {
         this.opts.onRefreshError?.(e);
         return this.list;
