@@ -55,6 +55,9 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/version.mjs check
+      # Runs on every change, so edits to the generated copies in the wrappers can't skip it.
+      - name: iOS core copies are in sync
+        run: node scripts/sync-ios-core.mjs --check
 
   verifier-node:
     name: Node verifier + example server
@@ -68,8 +71,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: iOS core copies are in sync
-        run: node scripts/sync-ios-core.mjs --check
       - run: npm run build
       - run: npm run typecheck
       - run: npm test
@@ -93,7 +94,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
           # The open-source cache; the default "enhanced" provider is a commercial component.
           cache-provider: basic
@@ -150,7 +151,7 @@ jobs:
         working-directory: packages/flutter
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           channel: stable
       - run: flutter pub get
@@ -177,14 +178,14 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
           # The open-source cache; the default "enhanced" provider is a commercial component.
           cache-provider: basic
       - name: Publish the Android SDK to mavenLocal
         working-directory: packages/android
         run: ./gradlew :attestkit:publishToMavenLocal
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           channel: stable
       - name: Generate platform folders
@@ -212,7 +213,7 @@ jobs:
         deps: [swiftpm, cocoapods]
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           channel: stable
       - name: Choose the iOS dependency manager
@@ -249,7 +250,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
           # The open-source cache; the default "enhanced" provider is a commercial component.
           cache-provider: basic
