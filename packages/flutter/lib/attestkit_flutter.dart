@@ -34,11 +34,12 @@ Future<T> _invoke<T>(String method, [Map<String, Object?>? args]) async {
 }
 
 void _onlyOn(bool ok, String name) {
-  if (!ok)
+  if (!ok) {
     throw AttestKitException(
       'UNSUPPORTED_PLATFORM',
       '$name is not available on this platform',
     );
+  }
 }
 
 /// Optional rule that makes the chip refuse to sign until the user authenticates.
