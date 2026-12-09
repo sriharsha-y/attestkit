@@ -6,7 +6,6 @@ import android.security.keystore.KeyProperties
 import android.security.keystore.KeyInfo
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import java.security.KeyFactory
@@ -31,7 +30,10 @@ data class UserAuthentication(
     val timeoutSeconds: Int = 0,
     /** Also accept the device PIN, pattern or password (API 30+; older devices always allow it for timeouts > 0). */
     val allowDeviceCredential: Boolean = false,
-    /** Stop the key working if a new biometric is enrolled. */
+    /**
+     * Stop the key working if a new biometric is enrolled. Android applies this only to every-use
+     * keys ([timeoutSeconds] = 0); time-window keys keep working after enrollment changes.
+     */
     val invalidateOnNewBiometric: Boolean = true,
 )
 
@@ -55,7 +57,11 @@ data class AttestedKey(
  * attestation certificate chain, and signs data with those keys.
  */
 class KeyAttestationClient {
-    private val keyStore: KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+    private val keyStore: KeyStore = try {
+        KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+    } catch (e: Exception) {
+        throw AttestKitException(AttestKitErrorCode.KEY_GENERATION_FAILED, "Android Keystore is unavailable", e)
+    }
 
     /**
      * Creates (or replaces) the key [alias] with the server's [challenge] embedded in its
@@ -63,7 +69,9 @@ class KeyAttestationClient {
      * call it off the main thread.
      */
     fun generateAttestedKey(alias: String, challenge: ByteArray, options: KeyOptions = KeyOptions()): AttestedKey {
-        require(challenge.isNotEmpty() && challenge.size <= 128) { "Challenge must be 1-128 bytes" }
+        if (challenge.isEmpty() || challenge.size > 128) {
+            throw AttestKitException(AttestKitErrorCode.INVALID_INPUT, "Challenge must be 1-128 bytes")
+        }
         val wantStrongBox = options.preferStrongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
         val usedStrongBox = try {
             generate(alias, challenge, options, wantStrongBox)
@@ -111,7 +119,7 @@ class KeyAttestationClient {
         promptInfo: BiometricPrompt.PromptInfo,
     ): ByteArray = withContext(Dispatchers.Main.immediate) {
         if (!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            throw AttestKitException(AttestKitErrorCode.USER_AUTH_FAILED, "Activity is not in the foreground")
+            throw AttestKitException(AttestKitErrorCode.ACTIVITY_UNAVAILABLE, "Activity is not in the foreground")
         }
         val signature = try {
             signatureFor(alias)
@@ -142,7 +150,7 @@ class KeyAttestationClient {
     }
 
     private fun needsPerUseAuth(alias: String): Boolean {
-        val key = keyStore.getKey(alias, null) as? PrivateKey ?: return false
+        val key = privateKey(alias)
         return try {
             val info = KeyFactory.getInstance(key.algorithm, ANDROID_KEYSTORE).getKeySpec(key, KeyInfo::class.java)
             // 0 (setUserAuthenticationParameters) or -1 (legacy API) both mean "every use".
@@ -167,7 +175,6 @@ class KeyAttestationClient {
         // Constructed and shown on the main thread, as BiometricPrompt requires.
         val prompt = BiometricPrompt(
             activity,
-            ContextCompat.getMainExecutor(activity),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     if (cont.isActive) cont.resume(result)
@@ -182,7 +189,13 @@ class KeyAttestationClient {
                 }
             },
         )
-        if (crypto != null) prompt.authenticate(promptInfo, crypto) else prompt.authenticate(promptInfo)
+        try {
+            if (crypto != null) prompt.authenticate(promptInfo, crypto) else prompt.authenticate(promptInfo)
+        } catch (e: IllegalArgumentException) {
+            // promptInfo doesn't match the key's rule (see promptInfo()), or the authenticators are unsupported.
+            cont.resumeWithException(AttestKitException(AttestKitErrorCode.USER_AUTH_FAILED, "Prompt options don't fit this key: ${e.message}", e))
+            return@suspendCancellableCoroutine
+        }
         cont.invokeOnCancellation { activity.runOnUiThread { prompt.cancelAuthentication() } }
     }
 
@@ -194,15 +207,27 @@ class KeyAttestationClient {
 
     /** An initialised [Signature] for [alias], e.g. to wrap in your own BiometricPrompt.CryptoObject. */
     fun signatureFor(alias: String): Signature {
-        val key = keyStore.getKey(alias, null) as? PrivateKey
-            ?: throw AttestKitException(AttestKitErrorCode.KEY_NOT_FOUND, "No key named $alias")
+        val key = privateKey(alias)
         return try {
             Signature.getInstance("SHA256withECDSA").apply { initSign(key) }
         } catch (e: android.security.keystore.UserNotAuthenticatedException) {
             throw AttestKitException(AttestKitErrorCode.USER_AUTH_REQUIRED, "User must authenticate before using $alias", e)
         } catch (e: android.security.keystore.KeyPermanentlyInvalidatedException) {
-            throw AttestKitException(AttestKitErrorCode.KEY_NOT_FOUND, "Key $alias was invalidated (biometrics changed)", e)
+            throw AttestKitException(AttestKitErrorCode.KEY_INVALIDATED, "Key $alias was invalidated (for example, biometrics changed)", e)
+        } catch (e: Exception) {
+            throw AttestKitException(AttestKitErrorCode.SIGNING_FAILED, "Could not initialise signing with $alias", e)
         }
+    }
+
+    private fun privateKey(alias: String): PrivateKey {
+        val key = try {
+            keyStore.getKey(alias, null)
+        } catch (e: java.security.UnrecoverableKeyException) {
+            throw AttestKitException(AttestKitErrorCode.KEY_INVALIDATED, "Key $alias can't be loaded", e)
+        } catch (e: Exception) {
+            throw AttestKitException(AttestKitErrorCode.KEY_NOT_FOUND, "Key $alias can't be read", e)
+        }
+        return key as? PrivateKey ?: throw AttestKitException(AttestKitErrorCode.KEY_NOT_FOUND, "No key named $alias")
     }
 
     private fun generate(alias: String, challenge: ByteArray, options: KeyOptions, strongBox: Boolean) {

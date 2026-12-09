@@ -12,6 +12,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeout
 
 /**
  * Google Play Integrity, standard requests.
@@ -19,13 +20,24 @@ import kotlinx.coroutines.tasks.await
  * Call [prepare] once (for example at app start), then [requestToken] for each sensitive call.
  * Send the token to your server, which decodes it with Google and applies its policy.
  */
-class PlayIntegrityClient(context: Context) {
+class PlayIntegrityClient(
+    context: Context,
+    /**
+     * First retry delay for transient errors; it doubles each time (three retries). The default
+     * (1 s, 2 s, 4 s) suits a user waiting on screen. For background work Google suggests 5 s, 10 s, 20 s.
+     */
+    private val retryBaseDelayMs: Long = 1_000,
+) {
     private val manager = IntegrityManagerFactory.createStandard(context.applicationContext)
     private val mutex = Mutex()
     private var provider: StandardIntegrityTokenProvider? = null
     private var cloudProjectNumber: Long? = null
 
-    /** Warms up Play Integrity. Takes a few seconds; safe to call again. */
+    /**
+     * Warms up Play Integrity. Takes a few seconds and times out after a minute, as Google
+     * recommends. Google limits this to 5 calls per minute per app instance, so call it once
+     * (for example at app start), not before every request.
+     */
     suspend fun prepare(cloudProjectNumber: Long) {
         mutex.withLock {
             this.cloudProjectNumber = cloudProjectNumber
@@ -60,10 +72,12 @@ class PlayIntegrityClient(context: Context) {
                         p = mutex.withLock { provider.takeIf { it !== stale } ?: createProvider(number).also { provider = it } }
                     }
                     e.errorCode in TRANSIENT && attempt < MAX_RETRIES -> {
-                        delay(1000L shl attempt)
+                        delay(retryBaseDelayMs shl attempt)
                         attempt++
                     }
-                    else -> throw AttestKitException(AttestKitErrorCode.PLAY_INTEGRITY_FAILED, "Play Integrity error ${e.errorCode}", e)
+                    else -> throw AttestKitException(
+                        AttestKitErrorCode.PLAY_INTEGRITY_FAILED, "Play Integrity error ${e.errorCode}", e, e.errorCode,
+                    )
                 }
             } catch (e: Exception) {
                 throw AttestKitException(AttestKitErrorCode.PLAY_INTEGRITY_FAILED, "Play Integrity request failed", e)
@@ -75,11 +89,17 @@ class PlayIntegrityClient(context: Context) {
     suspend fun requestToken(body: String, challenge: ByteArray): String = requestToken(Binding.requestHash(body, challenge))
 
     private suspend fun createProvider(number: Long): StandardIntegrityTokenProvider = try {
-        manager.prepareIntegrityToken(
-            PrepareIntegrityTokenRequest.builder().setCloudProjectNumber(number).build(),
-        ).await()
+        withTimeout(PREPARE_TIMEOUT_MS) {
+            manager.prepareIntegrityToken(
+                PrepareIntegrityTokenRequest.builder().setCloudProjectNumber(number).build(),
+            ).await()
+        }
+    } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+        throw AttestKitException(AttestKitErrorCode.PLAY_INTEGRITY_FAILED, "Play Integrity prepare timed out", e)
     } catch (e: CancellationException) {
         throw e
+    } catch (e: StandardIntegrityException) {
+        throw AttestKitException(AttestKitErrorCode.PLAY_INTEGRITY_FAILED, "Play Integrity prepare failed: ${e.errorCode}", e, e.errorCode)
     } catch (e: Exception) {
         throw AttestKitException(AttestKitErrorCode.PLAY_INTEGRITY_FAILED, "Play Integrity prepare failed", e)
     }
@@ -89,14 +109,18 @@ class PlayIntegrityClient(context: Context) {
 
     private companion object {
         const val MAX_RETRIES = 3
+        const val PREPARE_TIMEOUT_MS = 60_000L
 
-        /** Codes the StandardIntegrityErrorCode reference says to retry with exponential backoff. */
+        /**
+         * Codes Google's error code reference says to retry with backoff. CANNOT_BIND_TO_SERVICE is
+         * deliberately absent: Google says not to retry it, but to ask the user to update the Play Store.
+         */
         val TRANSIENT = setOf(
+            StandardIntegrityErrorCode.NETWORK_ERROR,
             StandardIntegrityErrorCode.CLIENT_TRANSIENT_ERROR,
             StandardIntegrityErrorCode.GOOGLE_SERVER_UNAVAILABLE,
             StandardIntegrityErrorCode.INTERNAL_ERROR,
             StandardIntegrityErrorCode.TOO_MANY_REQUESTS,
-            StandardIntegrityErrorCode.CANNOT_BIND_TO_SERVICE,
         )
     }
 }
