@@ -34,12 +34,19 @@ Future<T> _invoke<T>(String method, [Map<String, Object?>? args]) async {
 }
 
 void _onlyOn(bool ok, String name) {
-  if (!ok) throw AttestKitException('UNSUPPORTED_PLATFORM', '$name is not available on this platform');
+  if (!ok)
+    throw AttestKitException(
+      'UNSUPPORTED_PLATFORM',
+      '$name is not available on this platform',
+    );
 }
 
 /// Optional rule that makes the chip refuse to sign until the user authenticates.
 class UserAuthentication {
-  const UserAuthentication({this.timeoutSeconds = 0, this.allowDeviceCredential = false});
+  const UserAuthentication({
+    this.timeoutSeconds = 0,
+    this.allowDeviceCredential = false,
+  });
 
   /// 0 = every signature needs a fresh prompt; N = any authentication in the last N seconds.
   final int timeoutSeconds;
@@ -55,13 +62,21 @@ class AttestKitAndroid {
   /// Warms up Play Integrity. Call once, e.g. at app start.
   static Future<void> preparePlayIntegrity(int cloudProjectNumber) {
     _onlyOn(Platform.isAndroid, 'preparePlayIntegrity');
-    return _invoke<void>('preparePlayIntegrity', {'cloudProjectNumber': cloudProjectNumber.toString()});
+    return _invoke<void>('preparePlayIntegrity', {
+      'cloudProjectNumber': cloudProjectNumber.toString(),
+    });
   }
 
   /// A Play Integrity token whose requestHash binds `body ‖ challenge`.
-  static Future<String> requestPlayIntegrityToken(String body, String challenge) {
+  static Future<String> requestPlayIntegrityToken(
+    String body,
+    String challenge,
+  ) {
     _onlyOn(Platform.isAndroid, 'requestPlayIntegrityToken');
-    return _invoke<String>('requestPlayIntegrityToken', {'body': body, 'challenge': challenge});
+    return _invoke<String>('requestPlayIntegrityToken', {
+      'body': body,
+      'challenge': challenge,
+    });
   }
 
   /// Creates a hardware key with the challenge in its attestation.
@@ -78,15 +93,24 @@ class AttestKitAndroid {
       'challenge': challenge,
       'preferStrongBox': preferStrongBox,
       'userAuthTimeoutSeconds': userAuthentication?.timeoutSeconds ?? -1,
-      'allowDeviceCredential': userAuthentication?.allowDeviceCredential ?? false,
+      'allowDeviceCredential':
+          userAuthentication?.allowDeviceCredential ?? false,
     });
     return chain.cast<String>();
   }
 
   /// Signs `body ‖ challenge` with a key that has no per-use user-auth rule. Returns a base64 DER signature.
-  static Future<String> signRequest(String alias, String body, String challenge) {
+  static Future<String> signRequest(
+    String alias,
+    String body,
+    String challenge,
+  ) {
     _onlyOn(Platform.isAndroid, 'signRequest');
-    return _invoke<String>('signRequest', {'alias': alias, 'body': body, 'challenge': challenge});
+    return _invoke<String>('signRequest', {
+      'alias': alias,
+      'body': body,
+      'challenge': challenge,
+    });
   }
 
   /// Signs `body ‖ challenge` with a user-auth key, showing the system prompt when the key needs it.
@@ -141,25 +165,52 @@ class AttestKitIos {
   /// Asks Apple to certify the key for this challenge. Returns the base64 attestation object.
   static Future<String> attestKey(String keyId, String challenge) {
     _onlyOn(Platform.isIOS, 'attestKey');
-    return _invoke<String>('appAttestAttestKey', {'keyId': keyId, 'challenge': challenge});
+    return _invoke<String>('appAttestAttestKey', {
+      'keyId': keyId,
+      'challenge': challenge,
+    });
   }
 
   /// Signs `body ‖ challenge` with the attested key (local, no network). Returns the base64 assertion.
-  static Future<String> generateAssertion(String keyId, String body, String challenge) {
+  static Future<String> generateAssertion(
+    String keyId,
+    String body,
+    String challenge,
+  ) {
     _onlyOn(Platform.isIOS, 'generateAssertion');
-    return _invoke<String>('appAttestGenerateAssertion', {'keyId': keyId, 'body': body, 'challenge': challenge});
+    return _invoke<String>('appAttestGenerateAssertion', {
+      'keyId': keyId,
+      'body': body,
+      'challenge': challenge,
+    });
   }
 
   /// Optional Face ID / Touch ID (or passcode) protected key. Returns the base64 SPKI public key.
-  static Future<String> createUserAuthKey(String tag, {UserAuthPolicy policy = UserAuthPolicy.biometryCurrentSet}) {
+  static Future<String> createUserAuthKey(
+    String tag, {
+    UserAuthPolicy policy = UserAuthPolicy.biometryCurrentSet,
+  }) {
     _onlyOn(Platform.isIOS, 'createUserAuthKey');
-    return _invoke<String>('createUserAuthKey', {'tag': tag, 'policy': policy.name});
+    return _invoke<String>('createUserAuthKey', {
+      'tag': tag,
+      'policy': policy.name,
+    });
   }
 
   /// Shows the system prompt and signs `body ‖ challenge`. Returns a base64 DER signature.
-  static Future<String> signRequestWithUserAuthKey(String tag, String body, String challenge, String reason) {
+  static Future<String> signRequestWithUserAuthKey(
+    String tag,
+    String body,
+    String challenge,
+    String reason,
+  ) {
     _onlyOn(Platform.isIOS, 'signRequestWithUserAuthKey');
-    return _invoke<String>('signRequestWithUserAuthKey', {'tag': tag, 'body': body, 'challenge': challenge, 'reason': reason});
+    return _invoke<String>('signRequestWithUserAuthKey', {
+      'tag': tag,
+      'body': body,
+      'challenge': challenge,
+      'reason': reason,
+    });
   }
 
   static Future<void> deleteUserAuthKey(String tag) {
