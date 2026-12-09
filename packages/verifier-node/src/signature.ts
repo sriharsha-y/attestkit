@@ -19,6 +19,11 @@ export function verifyDeviceSignature(opts: SignatureOptions): void {
   } catch {
     throw new AttestKitError('INVALID_INPUT', 'publicKeyPem is not a valid public key');
   }
+  // Device keys are always EC P-256; refuse anything else (for example an RSA or secp256k1 key
+  // that a tampered app slipped into a registration) rather than verifying with it.
+  if (key.asymmetricKeyType !== 'ec' || key.asymmetricKeyDetails?.namedCurve !== 'prime256v1') {
+    throw new AttestKitError('INVALID_INPUT', 'publicKeyPem is not an EC P-256 key');
+  }
   let ok = false;
   try {
     ok = verify('sha256', opts.data, key, toBuffer(opts.signature, 'signature'));

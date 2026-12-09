@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { sign } from 'node:crypto';
+import { generateKeyPairSync, sign } from 'node:crypto';
 import { SecurityLevel, VerifiedBootState } from '@peculiar/asn1-android';
 import { verifyAndroidKeyAttestation, verifyDeviceSignature, revocationListFromJson, buildClientData, AttestKitError } from '../src/index.js';
 import { newPki, androidLeaf, der, Pki } from './helpers.js';
@@ -121,6 +121,17 @@ describe('verifyAndroidKeyAttestation', () => {
     const { chain } = await chainFor({ challenge, signingDigest: digest, userAuthType: 2, authTimeout: 0 });
     const r = verifyAndroidKeyAttestation(base(chain));
     expect(r.userAuth).toEqual({ required: true, type: 2, timeoutSeconds: 0 });
+  });
+
+  it('refuses device keys that are not EC P-256', () => {
+    const data = Buffer.from('body');
+    const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const k1 = generateKeyPairSync('ec', { namedCurve: 'secp256k1' });
+    for (const { publicKey, privateKey } of [rsa, k1]) {
+      const publicKeyPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
+      const signature = sign('sha256', data, privateKey).toString('base64');
+      expect(code(() => verifyDeviceSignature({ publicKeyPem, data, signature }))).toBe('INVALID_INPUT');
+    }
   });
 
   it('verifies signatures made with the attested key', async () => {

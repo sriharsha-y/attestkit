@@ -66,7 +66,7 @@ const { counter } = verifyAppAttestAssertion({
 // store counter
 ```
 
-**Optional Face ID / Touch ID key.** `UserAuthKey.create` returns the public key as DER (base64 through React Native and Flutter). Accept it only inside the body of a verified App Attest assertion, then store it as PEM for `verifyDeviceSignature`:
+**Optional Face ID / Touch ID key.** `UserAuthKey.create` returns the public key as DER (base64 through React Native and Flutter). Accept it only inside the body of an App Attest assertion that verifies against *that user's* registered App Attest key with a fresh challenge, bind it to that one user (refuse a key already registered to someone else), then store it as PEM for `verifyDeviceSignature`, which accepts only EC P-256 keys:
 
 ```ts
 import { createPublicKey } from 'node:crypto';
