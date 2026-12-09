@@ -13,7 +13,7 @@ The example server shows the flow. Before relying on attestation in production:
 
 - [ ] Challenges live in a shared store (Redis / database), are single-use and expire within minutes.
 - [ ] Consuming a challenge is atomic (for example Redis `GETDEL`).
-- [ ] The App Attest counter is stored atomically after each successful assertion.
+- [ ] The App Attest counter is stored with a compare-and-set after each successful assertion (`UPDATE … SET counter = :new WHERE counter = :previous`), so parallel assertions can't both pass.
 
 ## Policy
 

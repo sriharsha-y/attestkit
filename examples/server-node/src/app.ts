@@ -27,6 +27,8 @@ import {
 
 export interface AppConfig {
   devMode: boolean;
+  /** Fastify request logging, which also records why verifications were rejected. Default false (tests). */
+  logger?: boolean;
   android?: {
     packageName: string;
     signingCertDigests: string[];
@@ -47,7 +49,7 @@ interface AndroidDevice { publicKeyPem: string }
 interface IosDevice { publicKeyPem: string; counter: number; development: boolean }
 
 export function buildApp(config: AppConfig): FastifyInstance {
-  const app = Fastify({ logger: false, bodyLimit: 64 * 1024 });
+  const app = Fastify({ logger: config.logger ?? false, bodyLimit: 64 * 1024 });
   const challenges = config.challengeStore ?? new InMemoryChallengeStore();
   // In-memory "database" keyed by userId. Use a real database in production.
   const androidDevices = new Map<string, AndroidDevice>();
@@ -68,9 +70,12 @@ export function buildApp(config: AppConfig): FastifyInstance {
     console.warn('WARNING: DEV_MODE is on. App Attest development attestations are accepted. Never use this in production.');
   }
 
-  app.setErrorHandler((err, _req, reply) => {
+  app.setErrorHandler((err, req, reply) => {
     if (err instanceof AttestKitError) {
-      return reply.status(err.code.startsWith('UPSTREAM') ? 502 : 401).send({ ok: false, code: err.code, message: err.message });
+      // Log the detail; return only the code, so attackers don't learn which check failed and why.
+      req.log.warn({ code: err.code, reason: err.message }, 'Verification rejected');
+      const status = err.code === 'UPSTREAM_ERROR' ? 502 : err.code === 'CONFIGURATION_ERROR' ? 500 : 401;
+      return reply.status(status).send({ ok: false, code: err.code });
     }
     const status = (err as { statusCode?: number }).statusCode;
     if (status === 409) return reply.status(409).send({ ok: false, code: 'ALREADY_REGISTERED', message: (err as Error).message });
@@ -178,9 +183,9 @@ export function buildApp(config: AppConfig): FastifyInstance {
         previousCounter: device.counter,
         teamId: i.teamId,
         bundleId: i.bundleId,
-        developmentKey: device.development,
+        environment: device.development ? 'development' : 'production',
       });
-      device.counter = counter; // must be stored atomically in production
+      device.counter = counter; // production: compare-and-set (UPDATE … WHERE counter = previous)
       return { ok: true };
     },
   );

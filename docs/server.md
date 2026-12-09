@@ -1,5 +1,7 @@
 # Server guide (Node.js)
 
+Requirements: Node.js 22.12 or later.
+
 ```bash
 npm install @attestkit/verifier
 npm install google-auth-library   # only for Play Integrity
@@ -8,7 +10,7 @@ npm install google-auth-library   # only for Play Integrity
 ## Trusted roots
 
 ```bash
-cd packages/verifier-node && npm run fetch-roots
+npx attestkit-fetch-roots ./roots   # after npm install @attestkit/verifier
 ```
 
 Compare the printed fingerprints with [Google's key attestation page](https://developer.android.com/privacy-and-security/security-key-attestation) and [Apple's certificate authority page](https://www.apple.com/certificateauthority/), then ship the files with your service. Trust every current Google root.
@@ -48,6 +50,8 @@ const expectedRequestHash = sha256(buildClientData(body, challenge)).toString('b
 const decision = evaluatePlayIntegrity(payload, { packageName, expectedRequestHash });
 ```
 
+Defaults: the app must be `PLAY_RECOGNIZED`, the device must have `MEETS_DEVICE_INTEGRITY`, and Play Console test responses (`testingDetails`) are rejected unless you set `allowTestingResponses`. Optional rules include `minVersionCode`, `certificateSha256Digests`, `requiredDeviceLabels` and `requireLicensed`. A token Google rejects throws `TOKEN_INVALID`; an outage or timeout throws `UPSTREAM_ERROR`.
+
 ## iOS: register and verify
 
 ```ts
@@ -57,7 +61,7 @@ const a = verifyAppAttestAttestation({ attestation, keyId, challenge, teamId, bu
 const { counter } = verifyAppAttestAssertion({
   assertion, clientData: buildClientData(body, challenge),
   publicKeyPem, previousCounter, teamId, bundleId,
-  developmentKey: storedEnvironment === 'development',
+  environment: storedEnvironment, // from the attestation result
 });
 // store counter
 ```
@@ -66,4 +70,4 @@ On iOS 27 and later, Apple adds the app's launch validation category and bundle 
 
 ## Errors
 
-Every verification failure throws `AttestKitError` with a stable `code` (see `src/errors.ts`), except `evaluatePlayIntegrity`, which returns `{ ok, reasons }`.
+Every verification failure throws `AttestKitError` with a stable `code` (the `AttestKitErrorCode` type lists them), except `evaluatePlayIntegrity`, which returns `{ ok, reasons }`.
