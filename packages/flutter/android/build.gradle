@@ -1,24 +1,12 @@
 group = "io.github.sriharshay.attestkit.flutter"
 version = "0.1.0"
 
-buildscript {
-    ext.kotlin_version = "2.1.0"
-    repositories {
-        google()
-        mavenCentral()
-    }
-    dependencies {
-        classpath("com.android.tools.build:gradle:8.7.3")
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version")
-    }
-}
-
+// The app's Android Gradle Plugin and Kotlin versions are used; this plugin doesn't pin them.
 // attestkit-android comes from Maven Central. To try unreleased SDK changes, run
 // `./gradlew publishToMavenLocal` in packages/android and add mavenLocal() to your app's repositories.
 repositories {
     google()
     mavenCentral()
-    mavenLocal()
 }
 
 apply plugin: "com.android.library"
@@ -30,7 +18,7 @@ if (agpMajor < 9 || project.findProperty("android.builtInKotlin")?.toString() ==
 
 android {
     namespace = "io.github.sriharshay.attestkit.flutter"
-    compileSdk = 35
+    compileSdk = 36
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -46,7 +34,13 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
 dependencies {
     implementation("io.github.sriharsha-y:attestkit-android:0.1.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 }

@@ -1,5 +1,5 @@
 name: attestkit_flutter
-description: "App attestation for Flutter: Google Play Integrity, Android Key Attestation and Apple App Attest, with request signing and server verifiers."
+description: "App attestation for Flutter: Google Play Integrity, Android Key Attestation and Apple App Attest, with request signing. Pair it with @attestkit/verifier on your server."
 version: 0.1.0
 homepage: https://github.com/sriharsha-y/attestkit
 repository: https://github.com/sriharsha-y/attestkit/tree/main/packages/flutter
@@ -12,8 +12,8 @@ topics:
   - device-integrity
 
 environment:
-  sdk: ">=3.4.0 <4.0.0"
-  flutter: ">=3.22.0"
+  sdk: ^3.12.0
+  flutter: ">=3.44.0"
 
 dependencies:
   flutter:
@@ -22,7 +22,7 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^4.0.0
+  flutter_lints: ^6.0.0
 
 flutter:
   plugin:

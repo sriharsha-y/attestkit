@@ -3,7 +3,7 @@
 /// Every proof is bound to `body ‖ challenge`, where `challenge` is the base64url string your
 /// server issued and `body` is the exact request body string you send. Your server rebuilds the
 /// same bytes with `buildClientData(body, challenge)` from @attestkit/verifier.
-library attestkit_flutter;
+library;
 
 import 'dart:io' show Platform;
 
@@ -28,6 +28,8 @@ Future<T> _invoke<T>(String method, [Map<String, Object?>? args]) async {
     return result as T;
   } on PlatformException catch (e) {
     throw AttestKitException(e.code, e.message);
+  } on MissingPluginException catch (e) {
+    throw AttestKitException('UNSUPPORTED_PLATFORM', e.message);
   }
 }
 
