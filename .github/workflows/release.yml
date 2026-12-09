@@ -185,7 +185,8 @@ jobs:
           name: npm-packages
           path: ${{ runner.temp }}/npm/*.tgz
           if-no-files-found: error
-          retention-days: 1
+          # The npm job can wait for approval for up to 30 days.
+          retention-days: 30
 
   # Publishes the tarballs built above as they are: no checkout, no install, no scripts.
   npm:
