@@ -44,3 +44,8 @@ cd packages/flutter && flutter analyze && flutter test
 - One topic per pull request, with a clear description and spec links.
 - Update docs and `CHANGELOG.md` when behaviour changes.
 - Security issues go through [SECURITY.md](SECURITY.md), not pull requests.
+- CI runs only the jobs your changed files need (see `scripts/ci-changes.sh`); Markdown-only changes run none. The **CI passed** check sums them up.
+
+## Versions and releases
+
+All packages share one version. Don't edit versions by hand: `node scripts/version.mjs set <version>` updates every manifest, and CI checks they agree. Releases are tag-driven and need maintainer approval; see [docs/releasing.md](docs/releasing.md).
