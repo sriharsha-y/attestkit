@@ -8,6 +8,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.KeyStore
@@ -207,8 +208,44 @@ class KeyAttestationClient {
         activity: FragmentActivity,
         promptInfo: BiometricPrompt.PromptInfo,
         crypto: BiometricPrompt.CryptoObject?,
+    ): BiometricPrompt.AuthenticationResult {
+        // Runs on the main thread (signWithPrompt switches to it), as BiometricPrompt and lifecycle calls require.
+        var destroyed: (() -> Unit)? = null
+        val observer = LifecycleEventObserver { _, event ->
+            // BiometricPrompt drops its result when the activity goes away for good (not for a rotation,
+            // where it re-delivers to the new activity), so end the call here; otherwise it, and every
+            // prompt queued behind promptLock, would wait forever. Known gap: after a rotation only the
+            // original activity is watched, so the replacement closing for good still loses the call.
+            if (event == Lifecycle.Event.ON_DESTROY && !activity.isChangingConfigurations) destroyed?.invoke()
+        }
+        activity.lifecycle.addObserver(observer)
+        try {
+            return awaitPrompt(activity, promptInfo, crypto) { onDestroyed -> destroyed = onDestroyed }
+        } finally {
+            activity.lifecycle.removeObserver(observer)
+        }
+    }
+
+    private suspend fun awaitPrompt(
+        activity: FragmentActivity,
+        promptInfo: BiometricPrompt.PromptInfo,
+        crypto: BiometricPrompt.CryptoObject?,
+        registerOnDestroyed: (() -> Unit) -> Unit,
     ): BiometricPrompt.AuthenticationResult = suspendCancellableCoroutine { cont ->
-        // Constructed and shown on the main thread, as BiometricPrompt requires.
+        registerOnDestroyed {
+            if (cont.isActive) {
+                cont.resumeWithException(AttestKitException(AttestKitErrorCode.ACTIVITY_UNAVAILABLE, "The activity was closed while the prompt was showing"))
+            }
+        }
+        // A prompt that just finished removes its fragment in a transaction queued after its result
+        // callback. Run that removal now: otherwise this prompt attaches to the dying fragment, whose
+        // removal then drops this prompt's result (biometric 1.1.0, BiometricFragment.dismiss()).
+        try {
+            activity.supportFragmentManager.executePendingTransactions()
+        } catch (e: IllegalStateException) {
+            cont.resumeWithException(AttestKitException(AttestKitErrorCode.USER_AUTH_FAILED, "The prompt could not start: ${e.message}", e))
+            return@suspendCancellableCoroutine
+        }
         val prompt = BiometricPrompt(
             activity,
             object : BiometricPrompt.AuthenticationCallback() {

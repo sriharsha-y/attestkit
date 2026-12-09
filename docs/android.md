@@ -69,7 +69,7 @@ val signature = keys.signWithPrompt(
 - The rule is fixed at creation and is visible to your server in the attestation (`result.userAuth`).
 - A key has one rule; apps wanting both silent and confirmed signing create two keys.
 - `promptInfo(...)` builds the prompt from the `UserAuthentication` you pass: use the same value as at key creation. With `allowDeviceCredential`, the PIN is offered for every-use keys on Android 11+, and for time-window keys on every version (below Android 11 the prompt also accepts weak biometrics; if one is used, signing fails with `USER_AUTH_FAILED`). `promptInfoForKey(alias, ...)` does the same, reading the timeout from the key.
-- `signWithPrompt` must run while the activity is resumed; for time-window keys it prompts only when the window has expired.
+- `signWithPrompt` must run while the activity is resumed; for time-window keys it prompts only when the window has expired. Calls run one at a time: a second call (for example from a double tap) waits until the first prompt finishes.
 
 ## Errors
 
@@ -86,7 +86,7 @@ All failures throw `AttestKitException` with a `code` from `AttestKitErrorCode`:
 | `USER_AUTH_REQUIRED` | The key needs a prompt; call `signWithPrompt`. |
 | `USER_AUTH_FAILED` | The prompt failed, or its options don't match the key's rule. |
 | `USER_CANCELLED` | The user dismissed the prompt. |
-| `ACTIVITY_UNAVAILABLE` | A prompt was needed but the activity isn't in the foreground. |
+| `ACTIVITY_UNAVAILABLE` | A prompt was needed but the activity isn't in the foreground, or the activity was closed while the prompt was showing. |
 | `SIGNING_FAILED` | The Keystore couldn't sign. |
 
 ## Testing
