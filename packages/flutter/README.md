@@ -21,4 +21,4 @@ final attestation = await AttestKitIos.attestKey(keyId, challenge);
 final assertion = await AttestKitIos.generateAssertion(keyId, body, freshChallenge);
 ```
 
-Requirements: Android 7.0+ (API 24), iOS 14+, a real device for App Attest.
+Requirements: Android 7.0+ (API 24), iOS 15+, a real device for App Attest.

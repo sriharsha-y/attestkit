@@ -1,13 +1,13 @@
 # Flutter guide
 
-Requirements: Android 7.0+, iOS 14+.
+Requirements: Android 7.0+, iOS 15+.
 
 ```yaml
 dependencies:
   attestkit_flutter: ^0.1.0
 ```
 
-- **iOS:** set `platform :ios, '14.0'` in `ios/Podfile`. The Swift core is bundled inside the plugin.
+- **iOS:** set `platform :ios, '15.0'` in `ios/Podfile`. The Swift core is bundled inside the plugin.
 - **Android:** set `minSdk = 24` in `android/app/build.gradle(.kts)`. The plugin pulls `attestkit-android` from Maven Central.
 
 For the optional biometric prompt on Android, `MainActivity` must extend `FlutterFragmentActivity`.

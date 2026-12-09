@@ -112,6 +112,8 @@ jobs:
         run: xcodebuild -scheme AttestKit -destination 'generic/platform=iOS' build
       - name: Unit tests (macOS host)
         run: swift test
+      - name: Podspec for git-based CocoaPods installs
+        run: pod lib lint AttestKit.podspec --allow-warnings
 
   react-native:
     name: React Native (TypeScript)
@@ -200,7 +202,7 @@ jobs:
         run: |
           flutter create --platforms=ios --org io.github.sriharshay .
           flutter pub get
-          sed -i '' "s/^# platform :ios.*/platform :ios, '14.0'/" ios/Podfile
+          sed -i '' "s/^# platform :ios.*/platform :ios, '15.0'/" ios/Podfile
           grep -n "platform :ios" ios/Podfile
       - name: Build iOS (no code signing)
         working-directory: packages/flutter/example

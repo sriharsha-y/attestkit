@@ -1,6 +1,6 @@
 # React Native guide
 
-Requirements: React Native New Architecture, Android 7.0+, iOS 14+.
+Requirements: React Native New Architecture, Android 7.0+, iOS 15+ (or your React Native version's minimum, if higher).
 
 ```bash
 npm install @attestkit/react-native

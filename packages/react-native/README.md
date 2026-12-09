@@ -9,7 +9,7 @@ npm install @attestkit/react-native
 cd ios && pod install
 ```
 
-Requirements: React Native New Architecture, Android 7.0+ (API 24), iOS 14+.
+Requirements: React Native New Architecture, Android 7.0+ (API 24), iOS 15+ (or your React Native version's minimum, if higher).
 
 ```ts
 import AttestKit from '@attestkit/react-native';
