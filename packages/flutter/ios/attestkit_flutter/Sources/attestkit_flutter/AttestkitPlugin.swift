@@ -47,7 +47,10 @@ public class AttestkitPlugin: NSObject, FlutterPlugin {
             }
         case "createUserAuthKey":
             do {
-                let policy: UserAuthKey.Policy = (args["policy"] as? String) == "userPresence" ? .userPresence : .biometryCurrentSet
+                let name = try str("policy")
+                guard let policy = UserAuthKey.Policy(rawValue: name) else {
+                    throw AttestKitError.invalidInput("Unknown policy \"\(name)\"; use biometryCurrentSet or userPresence")
+                }
                 result(try UserAuthKey.create(tag: try str("tag"), policy: policy).base64EncodedString())
             } catch { fail(result, error) }
         case "signRequestWithUserAuthKey":

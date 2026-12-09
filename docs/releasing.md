@@ -37,28 +37,38 @@ Verify the `io.github.sriharsha-y` namespace in the Central Portal. The workflow
 ### 3. npm
 
 1. Create the `attestkit` organization on npm (the `@attestkit` scope).
-2. Publish `0.1.0` of both packages once by hand (see [First release](#first-release)). Trusted publishing is configured in each package's settings, which needs the package to exist.
+2. Publish `0.1.0` of both packages once by hand, during the [first release](#first-release). Trusted publishing is configured in each package's settings, which needs the package to exist.
 3. In each package's **Settings → Trusted publishing**, add GitHub Actions with: owner `sriharsha-y`, repository `attestkit`, workflow `release.yml`, environment `release`.
 
 ### 4. pub.dev
 
-1. Publish `0.1.0` once by hand. pub.dev only automates publishing of packages that already exist.
+1. Publish `0.1.0` once by hand, during the [first release](#first-release). pub.dev only automates publishing of packages that already exist.
 2. On the package's **Admin** tab, enable publishing from GitHub Actions with repository `sriharsha-y/attestkit` and tag pattern `v{{version}}`. Turn on **Require GitHub Actions environment** with the name `release`.
 
 ## First release
 
-1. Set the date on the `## 0.1.0` heading in `CHANGELOG.md` (for example `## 0.1.0 (2026-12-20)`), run `node scripts/version.mjs changelog`, and merge that to `main`.
-2. From an up-to-date `main`, publish the npm and pub.dev packages by hand:
+The React Native and Flutter packages need `attestkit-android` from Maven Central, so Maven goes first.
+
+1. Make sure the `## 0.1.0` heading in `CHANGELOG.md` carries the release date (for example `## 0.1.0 (2026-12-20)`); if you change it, run `node scripts/version.mjs changelog`. Merge to `main`.
+2. Tag and push:
 
    ```bash
-   npm ci && npm run build --workspace @attestkit/verifier
-   (cd packages/verifier-node && npm publish --access public)
+   git checkout main && git pull
+   git tag v0.1.0 && git push origin v0.1.0
+   ```
+
+3. In the **Actions** tab, open the Release run and approve the `release` deployment for **Maven Central**. Wait for the "Wait for Maven Central" job to pass; it waits until `repo1.maven.org` serves the POM.
+4. The npm and pub.dev jobs then ask for approval. **Reject them**: their packages don't exist yet, so trusted publishing can't work. Instead, from the same `main` checkout, publish by hand:
+
+   ```bash
+   npm ci
+   (cd packages/verifier-node && npm publish --access public)          # builds first (prepack)
    (cd packages/react-native && npm install && npm run build && npm publish --access public)
    (cd packages/flutter && flutter pub publish)
    ```
 
-3. Do the trusted-publishing setup for npm and pub.dev above.
-4. Tag and push: `git tag v0.1.0 && git push origin v0.1.0`. The workflow skips npm and pub.dev (already published), publishes to Maven Central after your approval, and creates the GitHub release.
+5. Do the trusted-publishing setup for npm and pub.dev above.
+6. Back in the Release run, choose **Re-run all jobs** (not "failed jobs", so the checks run again). Every registry now has 0.1.0, so the publish jobs are skipped and the GitHub release is created.
 
 ## Every later release
 
@@ -77,10 +87,8 @@ Verify the `io.github.sriharsha-y` namespace in the Central Portal. The workflow
    git tag v0.2.0 && git push origin v0.2.0
    ```
 
-5. In the **Actions** tab, open the Release run and approve each pending `release` deployment. Expect two prompts: one for Maven Central and npm, and a later one for pub.dev, whose publish step waits for its own validation and packaging jobs.
+5. In the **Actions** tab, open the Release run and approve each pending `release` deployment. Expect up to three prompts: Maven Central first; then, once Maven Central serves the new Android SDK, npm and, a little later, pub.dev (its publish step waits for its own validation and packaging jobs).
 
-The workflow first checks that the tag is on `main`, that every package has the tag's version, that `CHANGELOG.md` has a dated section for it, and that the Node build and tests pass. It then publishes and, when every publish job has succeeded or been skipped, creates the GitHub release from the `CHANGELOG.md` section.
+The workflow first checks that the tag is on `main`, that every package has the tag's version, that `CHANGELOG.md` has a dated section for it, and that the Node build and tests pass. It then publishes to Maven Central, waits until Maven Central serves the Android SDK, publishes npm and pub.dev, and, when every publish job has succeeded or been skipped, creates the GitHub release from the `CHANGELOG.md` section.
 
-**Re-running a failed release.** Re-run the workflow from the Actions tab; registries that already serve the version are skipped. Maven Central is checked on `repo1.maven.org`, which can lag behind a successful publish. Before re-running after the Maven job ran, check the [Central deployments page](https://central.sonatype.com/publishing/deployments): if the version is already published, wait until `repo1.maven.org` serves its POM, or a re-run will upload it again and fail.
-
-The React Native and Flutter Android code depends on `attestkit-android` from Maven Central. Maven Central can take a while to serve a new version after publishing, so for a short time after a release, Android builds of the new wrapper version may fail to resolve it.
+**Re-running a failed release.** Use **Re-run all jobs**; registries that already serve the version are skipped. Maven Central is checked on `repo1.maven.org`, which can lag behind a successful publish. Before re-running after the Maven job ran, check the [Central deployments page](https://central.sonatype.com/publishing/deployments): if the version is already published, wait until `repo1.maven.org` serves its POM, or a re-run will upload it again and fail.

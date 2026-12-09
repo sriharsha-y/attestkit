@@ -1,8 +1,19 @@
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="AttestKit: open-source app attestation for Android, iOS, React Native and Flutter" width="100%">
+</p>
+
 # AttestKit: App Attestation for Android, iOS, React Native and Flutter
 
-**Prove that API requests come from your real app on a real device.** AttestKit is an open-source toolkit for **Google Play Integrity**, **Android Key Attestation** and **Apple App Attest**, with mobile SDKs for native Android (Kotlin), native iOS (Swift), React Native and Flutter, plus a server **verifier library** and **example servers**.
+[![CI](https://github.com/sriharsha-y/attestkit/actions/workflows/ci.yml/badge.svg)](https://github.com/sriharsha-y/attestkit/actions/workflows/ci.yml)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.sriharsha-y/attestkit-android)](https://central.sonatype.com/artifact/io.github.sriharsha-y/attestkit-android)
+[![npm verifier](https://img.shields.io/npm/v/@attestkit/verifier?label=%40attestkit%2Fverifier)](https://www.npmjs.com/package/@attestkit/verifier)
+[![npm react-native](https://img.shields.io/npm/v/@attestkit/react-native?label=%40attestkit%2Freact-native)](https://www.npmjs.com/package/@attestkit/react-native)
+[![pub.dev](https://img.shields.io/pub/v/attestkit_flutter)](https://pub.dev/packages/attestkit_flutter)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-> Status: **0.1.0, pre-release.** APIs may change. Not yet published to Maven Central, CocoaPods, npm or pub.dev.
+**Prove that API requests come from your real app on a real device.** AttestKit is an open-source toolkit for **Google Play Integrity**, **Android Key Attestation** and **Apple App Attest**, with mobile SDKs for native Android (Kotlin), native iOS (Swift), React Native and Flutter, plus a server **verifier library** and an **example server**.
+
+> Status: **0.1.0, early release.** APIs may change before 1.0. CocoaPods trunk became read-only on December 2, 2026, so iOS installs through Swift Package Manager or CocoaPods from git.
 
 ## Why
 
@@ -18,7 +29,7 @@ New to this? Read [How attestation works](docs/how-it-works.md).
 
 ## What's in the box
 
-| Package | Path | Install (once published) |
+| Package | Path | Install |
 |---|---|---|
 | Android SDK (Kotlin) | [`packages/android`](packages/android) | `io.github.sriharsha-y:attestkit-android` |
 | iOS SDK (Swift) | [`packages/ios`](packages/ios) | Swift Package Manager: this repo URL (or CocoaPods from git) |

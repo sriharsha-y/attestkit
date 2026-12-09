@@ -7,7 +7,7 @@ import { CachedRevocationList, googleAccessTokenProvider } from '@attestkit/veri
 import { AppConfig, buildApp } from './app.js';
 
 const env = process.env;
-const config: AppConfig = { devMode: env.DEV_MODE === 'true' };
+const config: AppConfig = { devMode: env.DEV_MODE === 'true', logger: true };
 
 if (env.ANDROID_PACKAGE_NAME && env.ANDROID_SIGNING_CERT_SHA256 && env.GOOGLE_ROOTS_FILE) {
   const revocation = new CachedRevocationList({ onRefreshError: (e) => console.warn('Revocation list refresh failed, using cached copy', e) });

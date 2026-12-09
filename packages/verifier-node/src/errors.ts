@@ -23,7 +23,12 @@ export type AttestKitErrorCode =
   | 'COUNTER_INVALID'
   | 'ENVIRONMENT_REJECTED'
   | 'SIGNATURE_INVALID'
-  | 'UPSTREAM_ERROR';
+  /** The upstream service rejected the token itself (bad, foreign or expired): a client problem. */
+  | 'TOKEN_INVALID'
+  /** The upstream service is unreachable, timed out or failed: retry later. */
+  | 'UPSTREAM_ERROR'
+  /** Server-side setup problem, such as a missing optional dependency or rejected service credentials. */
+  | 'CONFIGURATION_ERROR';
 
 export class AttestKitError extends Error {
   readonly code: AttestKitErrorCode;

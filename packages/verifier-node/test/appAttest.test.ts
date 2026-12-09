@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { verifyAppAttestAttestation, verifyAppAttestAssertion, buildClientData, AttestKitError } from '../src/index.js';
-import { newPki, appAttestation, appAssertion, der, Pki, AAGUID_DEV } from './helpers.js';
+import { newPki, appAttestation, appAssertion, der, Pki, AAGUID_DEV, x509 } from './helpers.js';
 
 const teamId = 'ABCDE12345';
 const bundleId = 'com.example.app';
@@ -22,6 +22,12 @@ function code(fn: () => unknown): string | undefined {
 }
 
 describe('verifyAppAttestAttestation', () => {
+  it('rejects macOS keys (aclBlob extension present)', async () => {
+    const acl = new x509.Extension('1.2.840.113635.100.8.6', false, new Uint8Array([0x30, 0x03, 0x04, 0x01, 0x00]));
+    const a = await appAttestation(pki, { appId, challenge, extraCertExtensions: [acl] });
+    expect(code(() => verifyAppAttestAttestation({ attestation: a.attestation, keyId: a.keyId.toString('base64'), challenge, teamId, bundleId, appleRoot: der(pki.root) }))).toBe('ENVIRONMENT_REJECTED');
+  });
+
   it('accepts a valid production attestation', async () => {
     const a = await appAttestation(pki, { appId, challenge });
     const r = verifyAppAttestAttestation({ attestation: a.attestation, keyId: a.keyId.toString('base64'), challenge, teamId, bundleId, appleRoot: der(pki.root) });
@@ -106,6 +112,9 @@ describe('App Attest extensions and malformed input', () => {
     expect(verifyAppAttestAssertion({ assertion: good, clientData, publicKeyPem, previousCounter: 0, teamId, bundleId }).extensions.validationCategory).toBe(4);
     const bad = appAssertion(a.key, { appId, counter: 2, clientData, extensions: { validationCategory: 8 } });
     expect(code(() => verifyAppAttestAssertion({ assertion: bad, clientData, publicKeyPem, previousCounter: 1, teamId, bundleId }))).toBe('ENVIRONMENT_REJECTED');
+    const dev = appAssertion(a.key, { appId, counter: 3, clientData, extensions: { validationCategory: 3 } });
+    expect(code(() => verifyAppAttestAssertion({ assertion: dev, clientData, publicKeyPem, previousCounter: 2, teamId, bundleId }))).toBe('ENVIRONMENT_REJECTED');
+    expect(verifyAppAttestAssertion({ assertion: dev, clientData, publicKeyPem, previousCounter: 2, teamId, bundleId, environment: 'development' }).counter).toBe(3);
   });
 
   it('rejects a tampered assertion signature', async () => {

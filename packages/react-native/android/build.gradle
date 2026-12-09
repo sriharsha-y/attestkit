@@ -14,7 +14,7 @@ apply plugin: "com.facebook.react"
 
 android {
     namespace "io.github.sriharshay.attestkit.reactnative"
-    compileSdk safeExtGet("compileSdkVersion", 35)
+    compileSdk safeExtGet("compileSdkVersion", 36)
 
     defaultConfig {
         minSdk safeExtGet("minSdkVersion", 24)
@@ -26,11 +26,11 @@ android {
     }
 }
 
-// Until attestkit-android is on Maven Central, add mavenLocal() to your app's repositories
-// and run `./gradlew publishToMavenLocal` in packages/android (see docs/react-native.md).
+// attestkit-android comes from Maven Central. To try unreleased SDK changes, run
+// `./gradlew publishToMavenLocal` in packages/android and add mavenLocal() to your app's repositories.
 
 dependencies {
     implementation "com.facebook.react:react-android"
     implementation "io.github.sriharsha-y:attestkit-android:0.1.0"
-    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2"
 }

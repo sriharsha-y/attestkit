@@ -1,14 +1,14 @@
 # Flutter guide
 
-Requirements: Android 7.0+, iOS 14+.
+Requirements: Flutter 3.44+ (Dart 3.12+), Android 7.0+ (API 24), iOS 15+.
 
 ```yaml
 dependencies:
   attestkit_flutter: ^0.1.0
 ```
 
-- **iOS:** set `platform :ios, '14.0'` in `ios/Podfile`. The Swift core is bundled inside the plugin.
-- **Android:** until `attestkit-android` is on Maven Central, run `cd packages/android && ./gradlew publishToMavenLocal`, add `mavenLocal()` to `allprojects.repositories` in `android/build.gradle(.kts)`, and set `minSdk = 24`.
+- **iOS:** set the Runner target's iOS deployment target to 15.0. The plugin supports Swift Package Manager (Flutter's default) and CocoaPods; with CocoaPods, also set `platform :ios, '15.0'` in `ios/Podfile`. The Swift core is bundled inside the plugin.
+- **Android:** set `minSdk = 24` in `android/app/build.gradle(.kts)`. The plugin pulls `attestkit-android` from Maven Central.
 
 For the optional biometric prompt on Android, `MainActivity` must extend `FlutterFragmentActivity`.
 
@@ -56,12 +56,12 @@ Send `body` exactly as signed. Optional Play Integrity: `AttestKitAndroid.prepar
 
 | Platform | Codes (`AttestKitException.code`) |
 |---|---|
-| Android | `KEY_NOT_FOUND`, `KEY_GENERATION_FAILED`, `SIGNING_FAILED`, `USER_AUTH_REQUIRED`, `USER_AUTH_FAILED`, `USER_CANCELLED`, `PLAY_INTEGRITY_NOT_PREPARED`, `PLAY_INTEGRITY_FAILED`, `STRONGBOX_UNAVAILABLE`, `INVALID_INPUT`, `FAILED` |
+| Android | `INVALID_INPUT`, `KEY_NOT_FOUND`, `KEY_INVALIDATED`, `KEY_GENERATION_FAILED`, `SIGNING_FAILED`, `USER_AUTH_REQUIRED`, `USER_AUTH_FAILED`, `USER_CANCELLED`, `ACTIVITY_UNAVAILABLE`, `PLAY_INTEGRITY_NOT_PREPARED`, `PLAY_INTEGRITY_FAILED`, `FAILED` |
 | iOS | `UNSUPPORTED`, `INVALID_KEY`, `SERVER_UNAVAILABLE`, `INVALID_INPUT`, `USER_CANCELLED`, `KEYCHAIN_ERROR`, `FAILED` |
 | Both | `UNSUPPORTED_PLATFORM` when a platform-specific method is called on the other platform |
 
-A missing or invalidated key is `KEY_NOT_FOUND` on Android and `INVALID_KEY` on iOS: register again.
+A missing key is `KEY_NOT_FOUND` on Android; an unusable one (for example after biometrics changed) is `KEY_INVALIDATED`. On iOS both are `INVALID_KEY`. In each case, register again.
 
 ## Example app
 
-See [`packages/flutter/example`](../packages/flutter/example).
+See [`packages/flutter/example`](../packages/flutter/example) (**example only**, not production code).

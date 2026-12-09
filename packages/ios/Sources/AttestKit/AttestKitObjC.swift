@@ -2,7 +2,7 @@ import Foundation
 
 /// Objective-C facade used by the React Native module (ObjC++) and usable from Objective-C apps.
 /// All binary values are passed as `Data`; errors carry `AttestKitError.code` in `userInfo["code"]`.
-@available(iOS 14.0, macOS 11.0, *)
+@available(iOS 15.0, macOS 11.0, *)
 @objc(ATKAttestKit)
 public final class AttestKitObjC: NSObject {
     @objc public static var isAppAttestSupported: Bool { AppAttestClient.shared.isSupported }
@@ -28,7 +28,10 @@ public final class AttestKitObjC: NSObject {
     /// `policy`: "biometryCurrentSet" or "userPresence".
     @objc public static func createUserAuthKey(_ tag: String, policy: String) throws -> Data {
         do {
-            return try UserAuthKey.create(tag: tag, policy: policy == "userPresence" ? .userPresence : .biometryCurrentSet)
+            guard let parsed = UserAuthKey.Policy(rawValue: policy) else {
+                throw AttestKitError.invalidInput("Unknown policy \"\(policy)\"; use biometryCurrentSet or userPresence")
+            }
+            return try UserAuthKey.create(tag: tag, policy: parsed)
         } catch { throw nsError(error) }
     }
 

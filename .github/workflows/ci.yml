@@ -94,6 +94,9 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # The open-source cache; the default "enhanced" provider is a commercial component.
+          cache-provider: basic
       - run: ./gradlew :attestkit:testDebugUnitTest :attestkit:assembleRelease
       - name: Maven Central bundle (unsigned) has the required files
         run: |
@@ -112,6 +115,8 @@ jobs:
         run: xcodebuild -scheme AttestKit -destination 'generic/platform=iOS' build
       - name: Unit tests (macOS host)
         run: swift test
+      - name: Podspec for git-based CocoaPods installs
+        run: pod lib lint AttestKit.podspec --allow-warnings
 
   react-native:
     name: React Native (TypeScript)
@@ -151,6 +156,13 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      - name: Formatting (pub.dev scores it)
+        run: |
+          if ! dart format --output=none --set-exit-if-changed lib test example/lib; then
+            dart format lib test example/lib >/dev/null
+            git diff
+            exit 1
+          fi
       - name: pub.dev package validation (fails on warnings, like the release)
         run: flutter pub publish --dry-run
 
@@ -166,6 +178,9 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # The open-source cache; the default "enhanced" provider is a commercial component.
+          cache-provider: basic
       - name: Publish the Android SDK to mavenLocal
         working-directory: packages/android
         run: ./gradlew :attestkit:publishToMavenLocal
@@ -176,30 +191,49 @@ jobs:
         working-directory: packages/flutter/example
         run: |
           flutter create --platforms=android --org io.github.sriharshay .
-          sed -i 's/mavenCentral()/mavenCentral()\n        mavenLocal()/' android/build.gradle.kts
+          # Resolve the SDK only from mavenLocal, so the build uses this commit's SDK, not a published one.
+          sed -i 's/mavenCentral()/mavenCentral()\n        exclusiveContent { forRepository { mavenLocal() }; filter { includeGroup("io.github.sriharsha-y") } }/' android/build.gradle.kts
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/' android/app/build.gradle.kts
           grep -n "mavenLocal\|minSdk" android/build.gradle.kts android/app/build.gradle.kts
+          grep -q "exclusiveContent" android/build.gradle.kts
       - name: Build debug APK
         working-directory: packages/flutter/example
         run: flutter build apk --debug
 
   flutter-example-ios:
-    name: Flutter example (iOS build)
+    name: Flutter example (iOS build, ${{ matrix.deps }})
     needs: changes
     if: needs.changes.outputs.flutter_ios == 'true'
     runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Flutter uses Swift Package Manager by default; the plugin also supports CocoaPods.
+        deps: [swiftpm, cocoapods]
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - name: Choose the iOS dependency manager
+        run: |
+          if [ "${{ matrix.deps }}" = swiftpm ]; then
+            flutter config --enable-swift-package-manager
+          else
+            flutter config --no-enable-swift-package-manager
+          fi
       - name: Generate platform folders
         working-directory: packages/flutter/example
         run: |
           flutter create --platforms=ios --org io.github.sriharshay .
           flutter pub get
-          sed -i '' "s/^# platform :ios.*/platform :ios, '14.0'/" ios/Podfile
-          grep -n "platform :ios" ios/Podfile
+          # The plugin needs iOS 15: raise the Runner target, and the Podfile when CocoaPods is used.
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/' ios/Runner.xcodeproj/project.pbxproj
+          grep -m1 -n "IPHONEOS_DEPLOYMENT_TARGET" ios/Runner.xcodeproj/project.pbxproj
+          if [ -f ios/Podfile ]; then
+            sed -i '' "s/^# platform :ios.*/platform :ios, '15.0'/" ios/Podfile
+            grep -n "platform :ios" ios/Podfile
+          fi
       - name: Build iOS (no code signing)
         working-directory: packages/flutter/example
         run: flutter build ios --debug --no-codesign
@@ -216,6 +250,9 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # The open-source cache; the default "enhanced" provider is a commercial component.
+          cache-provider: basic
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -231,7 +268,8 @@ jobs:
           npm install --no-audit --no-fund
           npm install --no-audit --no-fund "$RUNNER_TEMP"/attestkit-react-native-*.tgz
           cp "$GITHUB_WORKSPACE/packages/react-native/example/App.tsx" App.tsx
-          printf '\nallprojects {\n    repositories {\n        mavenLocal()\n    }\n}\n' >> android/build.gradle
+          # Resolve the SDK only from mavenLocal, so the build uses this commit's SDK, not a published one.
+          printf '\nallprojects {\n    repositories {\n        exclusiveContent {\n            forRepository { mavenLocal() }\n            filter { includeGroup "io.github.sriharsha-y" }\n        }\n    }\n}\n' >> android/build.gradle
       - name: Build debug APK
         working-directory: ${{ runner.temp }}/AttestKitExample/android
         run: ./gradlew assembleDebug --no-daemon

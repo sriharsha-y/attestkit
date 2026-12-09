@@ -5,14 +5,17 @@ import Foundation
 /// Apple App Attest.
 ///
 /// Typical flow:
-/// 1. Once per install: `generateKey()`, save the key ID, get a challenge from your server,
+/// 1. Once per user account on each device (and again after reinstall or restore):
+///    `generateKey()`, save the key ID, get a challenge from your server,
 ///    `attestKey(_:challenge:)`, send the attestation and key ID to your server.
 /// 2. For each sensitive call: get a fresh challenge, `generateAssertion(_:body:challenge:)`,
 ///    send the body and assertion to your server.
 ///
-/// Only `attestKey` talks to Apple. Keys don't survive reinstall or restore; if the server or
-/// this API reports `invalidKey`, delete the saved key ID and start again.
-@available(iOS 14.0, macOS 11.0, *)
+/// Only `attestKey` talks to Apple. If `attestKey` fails with `serverUnavailable`, retry later with
+/// the same key; after any other error, discard the key ID and create a new key. Keys don't survive
+/// reinstall or restore; if the server or this API reports `invalidKey`, delete the saved key ID and
+/// start again.
+@available(iOS 15.0, macOS 11.0, *)
 public final class AppAttestClient: @unchecked Sendable {
     public static let shared = AppAttestClient()
 
@@ -20,7 +23,8 @@ public final class AppAttestClient: @unchecked Sendable {
 
     public init() {}
 
-    /// False on the Simulator, on unsupported devices and in most app extensions.
+    /// False on the Simulator and on unsupported devices. Only Action, extensible SSO and watchOS
+    /// extensions are supported; other extension types are unsupported even when this is true.
     public var isSupported: Bool { service.isSupported }
 
     /// Creates a key in the Secure Enclave. Persist the returned key ID (for example in the Keychain).
@@ -35,9 +39,10 @@ public final class AppAttestClient: @unchecked Sendable {
 
     /// Asks Apple to certify the key. `challenge` is the raw challenge from your server;
     /// it is hashed with SHA-256 to form `clientDataHash`, as the server verifier expects.
+    /// Apple asks for a one-time challenge of at least 16 bytes.
     public func attestKey(_ keyId: String, challenge: Data) async throws -> Data {
         guard isSupported else { throw AttestKitError.unsupported }
-        guard !challenge.isEmpty else { throw AttestKitError.invalidInput("challenge is empty") }
+        guard challenge.count >= 16 else { throw AttestKitError.invalidInput("challenge must be at least 16 bytes") }
         let clientDataHash = Binding.sha256(challenge)
         return try await withCheckedThrowingContinuation { cont in
             service.attestKey(keyId, clientDataHash: clientDataHash) { attestation, error in

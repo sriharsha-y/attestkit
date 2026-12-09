@@ -86,6 +86,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-disabled: true
+          cache-provider: basic
       - name: Build and sign the bundle
         env:
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.MAVEN_SIGNING_KEY }}
@@ -124,10 +125,33 @@ jobs:
           echo "::error::Deployment $id is still $state after 60 minutes; check https://central.sonatype.com/publishing/deployments"
           exit 1
 
+  # The React Native and Flutter packages depend on attestkit-android, so they go out only once
+  # Maven Central serves this version (publishing finishes before repo1 serves the files).
+  maven-available:
+    name: Wait for Maven Central to serve the Android SDK
+    needs: [verify, maven-central]
+    if: >-
+      always() && needs.verify.result == 'success' &&
+      (needs.maven-central.result == 'success' || needs.maven-central.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          url="https://repo1.maven.org/maven2/io/github/sriharsha-y/attestkit-android/$VERSION/attestkit-android-$VERSION.pom"
+          for _ in $(seq 1 120); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' "$url")" = 200 ]; then echo "available: $url"; exit 0; fi
+            sleep 30
+          done
+          echo "::error::$url is still not available after 60 minutes; re-run this workflow later"
+          exit 1
+
   npm:
     name: Publish to npm
-    needs: verify
-    if: needs.verify.outputs.npm_verifier != 'true' || needs.verify.outputs.npm_react_native != 'true'
+    needs: [verify, maven-available]
+    if: >-
+      always() && needs.maven-available.result == 'success' &&
+      (needs.verify.outputs.npm_verifier != 'true' || needs.verify.outputs.npm_react_native != 'true')
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -163,8 +187,8 @@ jobs:
 
   pub-dev:
     name: Publish to pub.dev
-    needs: verify
-    if: needs.verify.outputs.pub != 'true'
+    needs: [verify, maven-available]
+    if: always() && needs.maven-available.result == 'success' && needs.verify.outputs.pub != 'true'
     permissions:
       contents: read
       id-token: write # pub.dev automated publishing (OIDC)
@@ -175,7 +199,7 @@ jobs:
 
   github-release:
     name: GitHub release
-    needs: [verify, maven-central, npm, pub-dev]
+    needs: [verify, maven-central, maven-available, npm, pub-dev]
     # Skipped publish jobs (already published) are fine; failed ones are not.
     if: >-
       always() && needs.verify.result == 'success' &&

@@ -16,12 +16,25 @@ export interface PlayIntegrityPayload {
   };
   deviceIntegrity?: {
     deviceRecognitionVerdict?: string[];
+    /** Optional verdict: requests from this device in the last hour, LEVEL_1 (lowest) to LEVEL_4. */
+    recentDeviceActivity?: { deviceActivityLevel?: string };
+    /** Optional verdict, Android 13+: the device's SDK level, for interpreting STRONG on older devices. */
+    deviceAttributes?: { sdkVersion?: number };
     [k: string]: unknown;
   };
   accountDetails?: {
     appLicensingVerdict?: string;
+    [k: string]: unknown;
   };
-  environmentDetails?: Record<string, unknown>;
+  environmentDetails?: {
+    /** Optional verdict: NO_ISSUES, NO_DATA, POSSIBLE_RISK, MEDIUM_RISK, HIGH_RISK or UNEVALUATED. */
+    playProtectVerdict?: string;
+    /** Optional verdict: apps that could capture the screen or control the device. */
+    appAccessRiskVerdict?: { appsDetected?: string[] };
+    [k: string]: unknown;
+  };
+  /** Present only on test responses configured for testers in Play Console. */
+  testingDetails?: { isTestingResponse?: boolean };
   [k: string]: unknown;
 }
 
@@ -31,6 +44,8 @@ export interface DecodeOptions {
   /** Returns an OAuth access token with scope https://www.googleapis.com/auth/playintegrity. See googleAccessTokenProvider(). */
   getAccessToken: () => Promise<string>;
   fetchImpl?: typeof fetch;
+  /** Request timeout. Default 10 seconds. */
+  timeoutMs?: number;
 }
 
 /** Asks Google to decrypt and verify an integrity token (standard or Google-managed classic tokens). */
@@ -38,15 +53,27 @@ export async function decodePlayIntegrityToken(token: string, opts: DecodeOption
   if (!token) throw new AttestKitError('INVALID_INPUT', 'Integrity token is empty');
   if (!/^[A-Za-z0-9._]+$/.test(opts.packageName)) throw new AttestKitError('INVALID_INPUT', 'packageName is invalid');
   const f = opts.fetchImpl ?? fetch;
-  const res = await f(`https://playintegrity.googleapis.com/v1/${opts.packageName}:decodeIntegrityToken`, {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${await opts.getAccessToken()}`,
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({ integrity_token: token }),
-  });
-  if (!res.ok) throw new AttestKitError('UPSTREAM_ERROR', `Play Integrity decode failed: HTTP ${res.status}`);
+  let res: Response;
+  try {
+    res = await f(`https://playintegrity.googleapis.com/v1/${opts.packageName}:decodeIntegrityToken`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${await opts.getAccessToken()}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ integrityToken: token }),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 10_000),
+    });
+  } catch (err) {
+    if (err instanceof AttestKitError) throw err;
+    throw new AttestKitError('UPSTREAM_ERROR', `Play Integrity decode failed: ${(err as Error).message}`);
+  }
+  if (!res.ok) {
+    const s = res.status;
+    // 401/403: the service account can't call the API for this package. 400/404: the token is bad.
+    const code = s === 401 || s === 403 ? 'CONFIGURATION_ERROR' : s >= 400 && s < 500 && s !== 408 && s !== 429 ? 'TOKEN_INVALID' : 'UPSTREAM_ERROR';
+    throw new AttestKitError(code, `Play Integrity decode failed: HTTP ${s}`);
+  }
   const body = (await res.json()) as { tokenPayloadExternal?: PlayIntegrityPayload };
   if (!body.tokenPayloadExternal) throw new AttestKitError('UPSTREAM_ERROR', 'Play Integrity response has no payload');
   return body.tokenPayloadExternal;
@@ -61,7 +88,7 @@ export async function googleAccessTokenProvider(): Promise<() => Promise<string>
   try {
     mod = await import('google-auth-library');
   } catch {
-    throw new AttestKitError('INVALID_INPUT', 'Install google-auth-library to decode Play Integrity tokens');
+    throw new AttestKitError('CONFIGURATION_ERROR', 'Install google-auth-library to decode Play Integrity tokens');
   }
   const auth = new mod.GoogleAuth({ scopes: ['https://www.googleapis.com/auth/playintegrity'] });
   return async () => {
@@ -89,6 +116,13 @@ export interface PlayIntegrityPolicy {
   requiredDeviceLabels?: DeviceLabel[];
   /** Default false. */
   requireLicensed?: boolean;
+  /** Reject installs older than this versionCode. */
+  minVersionCode?: number;
+  /**
+   * Default false: reject test responses (testingDetails.isTestingResponse), which Play Console
+   * returns to listed testers with whatever verdict you configured. Allow them only in test environments.
+   */
+  allowTestingResponses?: boolean;
   now?: number;
 }
 
@@ -122,11 +156,19 @@ export function evaluatePlayIntegrity(payload: PlayIntegrityPayload, policy: Pla
 
   if (reasons.length) return { ok: false, reasons, payload };
 
+  if (payload.testingDetails?.isTestingResponse && !policy.allowTestingResponses) {
+    reasons.push('test response (Play Console testing) is not allowed');
+  }
+
   const ai = payload.appIntegrity ?? {};
   if ((policy.requirePlayRecognized ?? true) && ai.appRecognitionVerdict !== 'PLAY_RECOGNIZED') {
     reasons.push(`appRecognitionVerdict is ${ai.appRecognitionVerdict ?? 'missing'}`);
   }
   if (ai.packageName !== undefined && ai.packageName !== policy.packageName) reasons.push('appIntegrity.packageName does not match');
+  if (policy.minVersionCode !== undefined) {
+    const v = Number(ai.versionCode);
+    if (!Number.isFinite(v) || v < policy.minVersionCode) reasons.push(`versionCode ${ai.versionCode ?? 'missing'} is below ${policy.minVersionCode}`);
+  }
   if (policy.certificateSha256Digests?.length) {
     const got = ai.certificateSha256Digest ?? [];
     if (!got.length || !got.every((d) => policy.certificateSha256Digests!.includes(d))) reasons.push('signing certificate digest does not match');

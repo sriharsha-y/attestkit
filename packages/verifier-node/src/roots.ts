@@ -8,7 +8,7 @@ export const APPLE_APP_ATTEST_ROOT_URL = 'https://www.apple.com/certificateautho
 
 /**
  * Downloads Google's attestation roots. Prefer pinning roots in your deployment
- * (see scripts/fetch-roots.mjs) and comparing fingerprints with Google's docs;
+ * (see the attestkit-fetch-roots command) and comparing fingerprints with Google's docs;
  * use this only to refresh that pinned set.
  */
 export async function fetchGoogleAttestationRoots(fetchImpl: typeof fetch = fetch): Promise<string[]> {

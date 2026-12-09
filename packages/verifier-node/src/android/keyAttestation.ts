@@ -38,9 +38,13 @@ export interface AndroidKeyAttestationOptions {
   revocationList: RevocationList | false;
   /** Default: ['TrustedEnvironment', 'StrongBox']. */
   allowedSecurityLevels?: AndroidSecurityLevel[];
-  /** Default: ['Verified']. */
+  /**
+   * Default: ['Verified']. Allowing other states makes the package and signing-certificate checks
+   * advisory: Android only vouches for that (software-enforced) data on a locked, verified device.
+   * See `appIdTrusted` in the result.
+   */
   allowedBootStates?: AndroidBootState[];
-  /** Default: true. */
+  /** Default: true. Setting false has the same effect on the app checks as allowing other boot states. */
   requireLockedBootloader?: boolean;
   /** Minimum OS patch level as YYYYMM (e.g. 202501). Optional. */
   minOsPatchLevel?: number;
@@ -67,6 +71,12 @@ export interface AndroidKeyAttestationResult {
   vendorPatchLevel?: number;
   packageNames: string[];
   signingCertDigests: string[];
+  /**
+   * True when the device is locked and its boot state is Verified, the only case where Android
+   * vouches for the software-enforced package name and signing certificate. Always true with the
+   * default options; when you relax them, treat the app checks as advisory if this is false.
+   */
+  appIdTrusted: boolean;
   userAuth: AndroidUserAuth;
 }
 
@@ -241,6 +251,7 @@ export function verifyAndroidKeyAttestation(opts: AndroidKeyAttestationOptions):
     vendorPatchLevel,
     packageNames,
     signingCertDigests: digests,
+    appIdTrusted: bootState === 'Verified' && rot.deviceLocked,
     userAuth,
   };
 }

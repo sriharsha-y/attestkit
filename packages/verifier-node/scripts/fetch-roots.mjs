@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Downloads the current Google Android attestation roots and Apple's App Attestation root
-// into ./roots, and prints each SHA-256 fingerprint.
+// into ./attestkit-roots (or the folder given as the first argument), and prints each
+// SHA-256 fingerprint. Installed as `attestkit-fetch-roots`.
 //
 // Before trusting them, compare the fingerprints with the values published by Google
 // (https://developer.android.com/privacy-and-security/security-key-attestation#root_certificate)
@@ -8,9 +9,12 @@
 // do not download them at request time.
 import { X509Certificate, createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-const out = new URL('../roots/', import.meta.url);
+const out = pathToFileURL(resolve(process.argv[2] ?? 'attestkit-roots') + '/');
 await mkdir(out, { recursive: true });
+console.log(`Writing roots to ${out.pathname}`);
 
 function fingerprint(pem) {
   const c = new X509Certificate(pem);

@@ -10,6 +10,7 @@ import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.github.sriharshay.attestkit.AttestKitErrorCode
 import io.github.sriharshay.attestkit.AttestKitException
 import io.github.sriharshay.attestkit.Base64Url
 import io.github.sriharshay.attestkit.Binding
@@ -96,7 +97,10 @@ class AttestkitPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activity
             }
             "signRequestWithPrompt" -> respond(result) {
                 val fa = activity as? FragmentActivity
-                    ?: throw IllegalArgumentException("MainActivity must extend FlutterFragmentActivity to show the biometric prompt")
+                    ?: throw AttestKitException(
+                        AttestKitErrorCode.ACTIVITY_UNAVAILABLE,
+                        "No foreground activity, or MainActivity doesn't extend FlutterFragmentActivity",
+                    )
                 val info = keys.promptInfo(
                     call.str("title"),
                     call.argument<String>("subtitle"),

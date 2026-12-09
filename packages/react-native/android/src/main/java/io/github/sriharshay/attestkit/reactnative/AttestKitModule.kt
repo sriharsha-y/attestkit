@@ -5,6 +5,7 @@ import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.WritableArray
+import io.github.sriharshay.attestkit.AttestKitErrorCode
 import io.github.sriharshay.attestkit.AttestKitException
 import io.github.sriharshay.attestkit.Base64Url
 import io.github.sriharshay.attestkit.Binding
@@ -93,7 +94,7 @@ class AttestKitModule(reactContext: ReactApplicationContext) : NativeAttestKitSp
         promise: Promise,
     ) = launchPromise(promise) {
         val activity = reactApplicationContext.currentActivity as? FragmentActivity
-            ?: throw IllegalArgumentException("No foreground FragmentActivity to show the prompt")
+            ?: throw AttestKitException(AttestKitErrorCode.ACTIVITY_UNAVAILABLE, "No foreground FragmentActivity to show the prompt")
         val info = keys.promptInfo(title, subtitle, cancelText, UserAuthentication(allowDeviceCredential = allowDeviceCredential))
         val data = Binding.clientData(body, Binding.decodeChallenge(challenge))
         Base64Url.encodeStandard(keys.signWithPrompt(activity, alias, data, info))

@@ -8,10 +8,10 @@ Pod::Spec.new do |s|
   s.author           = { 'Harsha Yarabarla' => 'harsha.yarabarla@gmail.com' }
   s.source           = { :path => '.' }
   # Includes the AttestKit Swift core, copied in by scripts/sync-ios-core.mjs.
-  s.source_files     = 'Classes/**/*'
+  s.source_files     = 'attestkit_flutter/Sources/attestkit_flutter/**/*.swift'
   s.dependency 'Flutter'
   s.frameworks       = 'DeviceCheck', 'CryptoKit', 'LocalAuthentication', 'Security'
-  s.platform         = :ios, '14.0'
+  s.platform         = :ios, '15.0'
   s.swift_version    = '5.9'
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
 end
