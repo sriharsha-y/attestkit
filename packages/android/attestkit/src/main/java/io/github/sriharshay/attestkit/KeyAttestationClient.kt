@@ -18,6 +18,8 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -80,14 +82,14 @@ class KeyAttestationClient {
             generate(alias, challenge, options, wantStrongBox)
             wantStrongBox
         } catch (e: Exception) {
-            if (!wantStrongBox) throw AttestKitException(AttestKitErrorCode.KEY_GENERATION_FAILED, "Key generation failed", e)
+            if (!wantStrongBox) throw AttestKitException(AttestKitErrorCode.KEY_GENERATION_FAILED, generationFailure(e), e)
             // Some devices report StrongBox problems without StrongBoxUnavailableException, so retry in the TEE on any failure.
             try {
                 generate(alias, challenge, options, false)
                 false
             } catch (e2: Exception) {
                 e2.addSuppressed(e)
-                throw AttestKitException(AttestKitErrorCode.KEY_GENERATION_FAILED, "Key generation failed", e2)
+                throw AttestKitException(AttestKitErrorCode.KEY_GENERATION_FAILED, generationFailure(e2), e2)
             }
         }
         val chain = keyStore.getCertificateChain(alias)
@@ -113,9 +115,16 @@ class KeyAttestationClient {
      * - Time-window keys (timeout N): the prompt runs only if the window has expired, then signs.
      *
      * [promptInfo] must be compatible with the key's rule; see [promptInfo]. Must be called while
-     * [activity] is resumed.
+     * [activity] is resumed. Overlapping calls (for example a double tap) run one after another.
      */
     suspend fun signWithPrompt(
+        activity: FragmentActivity,
+        alias: String,
+        data: ByteArray,
+        promptInfo: BiometricPrompt.PromptInfo,
+    ): ByteArray = promptLock.withLock { signWithPromptLocked(activity, alias, data, promptInfo) }
+
+    private suspend fun signWithPromptLocked(
         activity: FragmentActivity,
         alias: String,
         data: ByteArray,
@@ -226,6 +235,10 @@ class KeyAttestationClient {
         cont.invokeOnCancellation { activity.runOnUiThread { prompt.cancelAuthentication() } }
     }
 
+    /** Keeps the platform's reason (for example no enrolled biometric) in the message the wrappers pass on. */
+    private fun generationFailure(e: Exception): String =
+        "Key generation failed: ${e.javaClass.simpleName}${e.message?.let { ": $it" } ?: ""}"
+
     fun hasKey(alias: String): Boolean = keyStore.containsAlias(alias)
 
     fun deleteKey(alias: String) {
@@ -290,5 +303,12 @@ class KeyAttestationClient {
 
     companion object {
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
+
+        /**
+         * BiometricPrompt keeps one callback per activity: a second prompt started while one is showing
+         * takes over the first one's result (and its CryptoObject) and leaves the first caller waiting
+         * forever. Process-wide, so separate client instances can't overlap either.
+         */
+        private val promptLock = Mutex()
     }
 }
