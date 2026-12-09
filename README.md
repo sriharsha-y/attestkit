@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="AttestKit: open-source app attestation for Android, iOS, React Native and Flutter" width="100%">
+</p>
+
 # AttestKit: App Attestation for Android, iOS, React Native and Flutter
 
 [![CI](https://github.com/sriharsha-y/attestkit/actions/workflows/ci.yml/badge.svg)](https://github.com/sriharsha-y/attestkit/actions/workflows/ci.yml)
