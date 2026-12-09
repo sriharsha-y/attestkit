@@ -1,4 +1,11 @@
-#import "RNAttestKit.h"
+// The class is declared here, not in a public header: this pod also compiles Swift, and a public
+// header that imports the C++ codegen spec breaks the pod's Clang module for Swift.
+#import <RNAttestKitSpec/RNAttestKitSpec.h>
+
+NS_ASSUME_NONNULL_BEGIN
+@interface RNAttestKit : NSObject <NativeAttestKitSpec>
+@end
+NS_ASSUME_NONNULL_END
 
 // Swift core compiled into this pod (see scripts/sync-ios-core.mjs).
 #if __has_include(<AttestKitReactNative/AttestKitReactNative-Swift.h>)
