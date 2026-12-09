@@ -77,8 +77,10 @@ Verify the `io.github.sriharsha-y` namespace in the Central Portal. The workflow
    git tag v0.2.0 && git push origin v0.2.0
    ```
 
-5. In the **Actions** tab, open the Release run and approve the `release` environment.
+5. In the **Actions** tab, open the Release run and approve each pending `release` deployment. Expect two prompts: one for Maven Central and npm, and a later one for pub.dev, whose publish step waits for its own validation and packaging jobs.
 
 The workflow first checks that the tag is on `main`, that every package has the tag's version, that `CHANGELOG.md` has a dated section for it, and that the Node build and tests pass. It then publishes and, when every publish job has succeeded or been skipped, creates the GitHub release from the `CHANGELOG.md` section.
+
+**Re-running a failed release.** Re-run the workflow from the Actions tab; registries that already serve the version are skipped. Maven Central is checked on `repo1.maven.org`, which can lag behind a successful publish. Before re-running after the Maven job ran, check the [Central deployments page](https://central.sonatype.com/publishing/deployments): if the version is already published, wait until `repo1.maven.org` serves its POM, or a re-run will upload it again and fail.
 
 The React Native and Flutter Android code depends on `attestkit-android` from Maven Central. Maven Central can take a while to serve a new version after publishing, so for a short time after a release, Android builds of the new wrapper version may fail to resolve it.

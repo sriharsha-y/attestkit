@@ -109,9 +109,10 @@ jobs:
             -F "bundle=@$RUNNER_TEMP/bundle.zip;type=application/octet-stream" \
             "$api/upload?name=attestkit-android-$VERSION&publishingType=AUTOMATIC")
           echo "deployment: $id"
+          # The upload is not retried, so a lost response can't create a second deployment.
           # Validation takes minutes; publishing can take longer. Wait up to 60 minutes.
           for _ in $(seq 1 180); do
-            status=$(curl --fail-with-body -sS -X POST -H "$auth" "$api/status?id=$id")
+            status=$(curl --fail-with-body -sS --retry 5 --retry-all-errors --retry-delay 10 -X POST -H "$auth" "$api/status?id=$id")
             state=$(jq -r .deploymentState <<<"$status")
             echo "state: $state"
             case "$state" in
@@ -120,7 +121,8 @@ jobs:
             esac
             sleep 20
           done
-          echo "::warning::Deployment $id is still $state; check https://central.sonatype.com/publishing/deployments"
+          echo "::error::Deployment $id is still $state after 60 minutes; check https://central.sonatype.com/publishing/deployments"
+          exit 1
 
   npm:
     name: Publish to npm

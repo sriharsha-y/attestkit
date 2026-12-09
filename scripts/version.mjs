@@ -99,7 +99,9 @@ if (cmd === 'check') {
   if (flag === '--release') {
     const section = changelogSection(version);
     if (!section) fail(`CHANGELOG.md has no "## ${version}" section`);
-    if (/unreleased/i.test(section.heading)) fail(`CHANGELOG.md still marks ${version} as unreleased`);
+    if (!/^## \S+ \(\d{4}-\d{2}-\d{2}\)$/.test(section.heading)) {
+      fail(`CHANGELOG.md heading for ${version} needs a date, like "## ${version} (2026-12-31)"; found "${section.heading}"`);
+    }
     if (!section.body) fail(`CHANGELOG.md section for ${version} is empty`);
   }
   if (read(FLUTTER_CHANGELOG) !== read('CHANGELOG.md')) {

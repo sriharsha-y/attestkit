@@ -26,8 +26,8 @@ else
       scripts/version.mjs | scripts/sync-ios-core.mjs) node=true ;;
       package.json | package-lock.json | packages/verifier-node/* | examples/server-node/*) node=true ;;
       packages/android/* | scripts/check-maven-bundle.sh) android=true ;;
-      # The iOS core is copied into both wrappers; the Node job runs the sync check.
-      packages/ios/* | Package.swift | AttestKit.podspec) ios=true node=true ;;
+      # The iOS core is copied into both wrappers: rebuild them, and run the sync check (Node job).
+      packages/ios/* | Package.swift | AttestKit.podspec) ios=true node=true rn=true flutter=true ;;
       packages/react-native/*) rn=true ;;
       packages/flutter/*) flutter=true ;;
     esac
