@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   http: ^1.2.0
+  material_ui: ^1.13.0
   attestkit_flutter:
     path: ../
 
