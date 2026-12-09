@@ -90,6 +90,11 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew :attestkit:testDebugUnitTest :attestkit:assembleRelease
+      - name: Maven Central bundle (unsigned) has the required files
+        run: |
+          ./gradlew :attestkit:publishReleasePublicationToCentralBundleRepository
+          version=$(sed -n 's/^VERSION_NAME=//p' gradle.properties)
+          ../../scripts/check-maven-bundle.sh attestkit/build/central-bundle "$version"
 
   ios:
     name: iOS SDK
