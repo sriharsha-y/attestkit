@@ -11,9 +11,9 @@ import Security
 /// (see docs/ios.md). Your server can't see the rule itself; it trusts that this code set it.
 ///
 /// The key requires a device passcode; removing the passcode deletes it.
-@available(iOS 14.0, macOS 11.0, *)
+@available(iOS 15.0, macOS 11.0, *)
 public enum UserAuthKey {
-    public enum Policy: String {
+    public enum Policy: String, Sendable {
         /// Face ID / Touch ID only; the key stops working if biometrics are re-enrolled.
         case biometryCurrentSet
         /// Biometrics or the device passcode.
@@ -30,6 +30,7 @@ public enum UserAuthKey {
     private static let service = "io.github.sriharshay.attestkit.userauth"
 
     /// Creates (or replaces) the key stored under `tag` and returns its public key as DER (SPKI).
+    /// Replacing a key makes the public key your server holds stale: register the new one.
     public static func create(tag: String, policy: Policy) throws -> Data {
         guard SecureEnclave.isAvailable else { throw AttestKitError.unsupported }
         let access = try accessControl(policy)
@@ -48,14 +49,18 @@ public enum UserAuthKey {
     public static func sign(tag: String, data: Data, reason: String) throws -> Data {
         let (blob, policy) = try load(tag: tag)
         let context = LAContext()
+        // Biometry-only keys can't use the passcode, so hide the "Enter Password" fallback button.
+        if policy == .biometryCurrentSet { context.localizedFallbackTitle = "" }
         // Authenticate first: LocalAuthentication reports cancellation as LAError, which signing errors don't.
         try evaluate(context, access: try accessControl(policy), reason: reason)
         do {
             let key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: blob, authenticationContext: context)
             return try key.signature(for: data).derRepresentation
         } catch {
-            let ns = error as NSError
-            throw AttestKitError.underlying("\(ns.domain) \(ns.code): \(ns.localizedDescription)")
+            // Authentication succeeded, so the key itself is unusable: for `.biometryCurrentSet`
+            // this happens after Face ID / Touch ID re-enrollment. The app must create and register
+            // a new key.
+            throw AttestKitError.invalidKey
         }
     }
 
@@ -87,7 +92,10 @@ public enum UserAuthKey {
         done.wait()
         guard let failure = outcome.error else { return }
         let ns = failure as NSError
-        let cancelCodes: Set<Int> = [LAError.Code.userCancel.rawValue, LAError.Code.appCancel.rawValue, LAError.Code.systemCancel.rawValue]
+        let cancelCodes: Set<Int> = [
+            LAError.Code.userCancel.rawValue, LAError.Code.appCancel.rawValue,
+            LAError.Code.systemCancel.rawValue, LAError.Code.userFallback.rawValue,
+        ]
         if ns.domain == LAErrorDomain && cancelCodes.contains(ns.code) { throw AttestKitError.userCancelled }
         throw AttestKitError.underlying("\(ns.domain) \(ns.code): \(ns.localizedDescription)")
     }
@@ -103,12 +111,16 @@ public enum UserAuthKey {
     }
 
     private static func store(tag: String, blob: Data, policy: Policy) throws {
-        delete(tag: tag)
-        var q = query(tag: tag)
-        q[kSecValueData as String] = blob
-        q[kSecAttrGeneric as String] = Data(policy.rawValue.utf8)
-        q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
-        let status = SecItemAdd(q as CFDictionary, nil)
+        let attributes: [String: Any] = [
+            kSecValueData as String: blob,
+            kSecAttrGeneric as String: Data(policy.rawValue.utf8),
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly,
+        ]
+        // Add, or replace in place, so a failed write never loses the existing key.
+        var status = SecItemAdd(query(tag: tag).merging(attributes) { $1 } as CFDictionary, nil)
+        if status == errSecDuplicateItem {
+            status = SecItemUpdate(query(tag: tag) as CFDictionary, attributes as CFDictionary)
+        }
         guard status == errSecSuccess else { throw AttestKitError.keychain(status) }
     }
 

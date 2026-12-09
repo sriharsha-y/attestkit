@@ -4,9 +4,10 @@ import Foundation
 public enum AttestKitError: Error, Equatable {
     /// App Attest isn't available (Simulator, unsupported device, or unsupported app extension).
     case unsupported
-    /// The key is unknown, was already attested, or the service rejected it. Create a new key.
+    /// The key is unknown, was already attested, was rejected, or (for a user-auth key) stopped
+    /// working, for example after biometric re-enrollment. Create and register a new key.
     case invalidKey
-    /// Apple's server couldn't be reached. Retry later with the same key and challenge.
+    /// Apple's server couldn't be reached. Retry later, with backoff, using the same key and a fresh challenge.
     case serverUnavailable
     case invalidInput(String)
     case userCancelled
