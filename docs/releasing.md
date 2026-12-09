@@ -17,7 +17,7 @@ Every publish job runs in the protected `release` environment, so nothing is pub
 
 In the repository settings, under **Environments**, create an environment named `release`:
 
-- **Required reviewers:** add yourself. As the only maintainer, leave **Prevent self-review** off, or you can't approve your own release.
+- **Required reviewers:** add yourself, and click **Save protection rules**. As the only maintainer, leave **Prevent self-review** off, or you can't approve your own release. If a Release run's publish jobs start without asking for approval, this rule isn't in effect.
 - **Deployment branches and tags:** allow only tags matching `v*`.
 - **Environment secrets** for Maven Central:
 
@@ -37,13 +37,16 @@ Verify the `io.github.sriharsha-y` namespace in the Central Portal. The workflow
 ### 3. npm
 
 1. Create the `attestkit` organization on npm (the `@attestkit` scope).
-2. Publish `0.1.0` of both packages once by hand, during the [first release](#first-release). Trusted publishing is configured in each package's settings, which needs the package to exist.
-3. In each package's **Settings → Trusted publishing**, add GitHub Actions with: owner `sriharsha-y`, repository `attestkit`, workflow `release.yml`, environment `release`.
+2. Turn on two-factor authentication for your npm account (profile picture → **Account** → **Enable 2FA**; a security key or Touch ID works). npm refuses to publish from an account without it.
+3. Publish `0.1.0` of both packages once by hand, during the [first release](#first-release). Trusted publishing is configured in each package's settings, which needs the package to exist.
+4. In each package's **Settings → Trusted publisher**, add GitHub Actions with: owner `sriharsha-y`, repository `attestkit`, workflow `release.yml`, environment `release`. Tick **Allow npm publish** (the workflow runs `npm publish`; without it only `npm stage publish` is allowed). Leave **Allow npm dist-tag** off. These fields can't be edited later; to change them, delete the connection and add it again.
+5. Under **Publishing access**, choose **Require two-factor authentication and disallow bypass 2fa tokens** and click **Update Package Settings**. Trusted publishing keeps working; leaked tokens can't publish.
+6. A new connection shows **Pending validation** until CI publishes through it, and expires if that doesn't happen within about 2 days. If it expires before your next release, delete and re-add it shortly before tagging.
 
 ### 4. pub.dev
 
 1. Publish `0.1.0` once by hand, during the [first release](#first-release). pub.dev only automates publishing of packages that already exist.
-2. On the package's **Admin** tab, enable publishing from GitHub Actions with repository `sriharsha-y/attestkit` and tag pattern `v{{version}}`. Turn on **Require GitHub Actions environment** with the name `release`.
+2. On the package's **Admin** tab, enable publishing from GitHub Actions with repository `sriharsha-y/attestkit` and tag pattern `v{{version}}`. Keep **Enable publishing from push events** on and **workflow_dispatch events** off (releases start from a tag push). Turn on **Require GitHub Actions environment** with the name `release`, and leave Google Cloud service account publishing off.
 
 ## First release
 
@@ -64,8 +67,10 @@ The React Native and Flutter packages need `attestkit-android` from Maven Centra
    npm ci
    (cd packages/verifier-node && npm publish --access public)          # builds first (prepack)
    (cd packages/react-native && npm install && npm run build && npm publish --access public)
-   (cd packages/flutter && flutter pub publish)
+   (cd packages/flutter && flutter pub publish --force)
    ```
+
+   npm asks you to confirm with your second factor. For pub.dev, `--force` skips the "Do you want to publish?" prompt, which can hang without ever reading your answer (seen with FVM); review the file list in a `flutter pub publish --dry-run` first. With FVM, call the version's binary directly, for example `~/fvm/versions/3.50.2/bin/flutter pub publish --force`, rather than `fvm spawn` or `fvm use`, which would add `.fvm` files to the package folder.
 
 5. Do the trusted-publishing setup for npm and pub.dev above.
 6. Back in the Release run, choose **Re-run all jobs** (not "failed jobs", so the checks run again). Every registry now has 0.1.0, so the publish jobs are skipped and the GitHub release is created.
