@@ -62,6 +62,8 @@ const { counter } = verifyAppAttestAssertion({
 // store counter
 ```
 
+On iOS 27 and later, Apple adds the app's launch validation category and bundle version to the authenticator data; both results expose them as `extensions`. By default the verifier accepts TestFlight (2) and App Store (4) builds, plus development signing (3) when development is allowed, and rejects categories 0 and 7–9 always. Set `validationCategories: { allowed: [...] }` to change the list, or `required: true` to reject devices that don't send a category (older OS versions don't).
+
 ## Errors
 
 Every verification failure throws `AttestKitError` with a stable `code` (see `src/errors.ts`), except `evaluatePlayIntegrity`, which returns `{ ok, reasons }`.
