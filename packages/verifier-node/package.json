@@ -12,15 +12,20 @@
       "import": "./dist/index.js"
     }
   },
+  "bin": {
+    "attestkit-fetch-roots": "scripts/fetch-roots.mjs"
+  },
   "files": [
     "dist",
+    "scripts/fetch-roots.mjs",
     "README.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "fetch-roots": "node scripts/fetch-roots.mjs"
+    "fetch-roots": "node scripts/fetch-roots.mjs roots"
   },
   "keywords": [
     "app-attestation",
@@ -44,7 +49,7 @@
   "homepage": "https://github.com/sriharsha-y/attestkit#readme",
   "bugs": "https://github.com/sriharsha-y/attestkit/issues",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12"
   },
   "dependencies": {
     "@peculiar/asn1-android": "^3.1.0",
@@ -53,7 +58,7 @@
     "cbor-x": "^1.6.9"
   },
   "peerDependencies": {
-    "google-auth-library": ">=9"
+    "google-auth-library": "^10.0.0 || ^11.0.0"
   },
   "peerDependenciesMeta": {
     "google-auth-library": {

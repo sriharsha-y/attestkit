@@ -6,6 +6,7 @@ coverage/
 .env.*
 !.env.example
 roots/
+attestkit-roots/
 .DS_Store
 # Android / Gradle
 .gradle/
