@@ -1,7 +1,7 @@
 {
   "name": "attestkit-example-server",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "EXAMPLE ONLY: AttestKit verification server for trying the example apps in a lower environment.",
   "license": "Apache-2.0",
   "type": "module",
@@ -11,7 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@attestkit/verifier": "0.1.0",
+    "@attestkit/verifier": "0.1.1",
     "fastify": "^5.12.8",
     "google-auth-library": "^11.4.0",
     "tsx": "^4.20.0"

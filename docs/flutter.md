@@ -4,7 +4,7 @@ Requirements: Flutter 3.44+ (Dart 3.12+), Android 7.0+ (API 24), iOS 15+.
 
 ```yaml
 dependencies:
-  attestkit_flutter: ^0.1.0
+  attestkit_flutter: ^0.1.1
 ```
 
 - **iOS:** set the Runner target's iOS deployment target to 15.0. The plugin supports Swift Package Manager (Flutter's default) and CocoaPods; with CocoaPods, also set `platform :ios, '15.0'` in `ios/Podfile`. The Swift core is bundled inside the plugin.

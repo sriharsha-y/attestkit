@@ -3,7 +3,7 @@
 Requirements: iOS 15+, a real device (App Attest doesn't run on the Simulator), and the **App Attest** capability on your App ID.
 
 **Swift Package Manager:** add `https://github.com/sriharsha-y/attestkit` and the `AttestKit` product.
-**CocoaPods:** CocoaPods trunk became read-only on December 2, 2026 (no new pods or versions), so use `pod 'AttestKit', :git => 'https://github.com/sriharsha-y/attestkit.git', :tag => 'v0.1.0'`. The React Native and Flutter packages bundle the iOS core and need neither.
+**CocoaPods:** CocoaPods trunk became read-only on December 2, 2026 (no new pods or versions), so use `pod 'AttestKit', :git => 'https://github.com/sriharsha-y/attestkit.git', :tag => 'v0.1.1'`. The React Native and Flutter packages bundle the iOS core and need neither.
 
 **App extensions and App Clips:** App Attest supports Action, extensible SSO and watchOS extensions only; other extension types are unsupported even when `isSupported` is true. An App Clip should store its key ID in a shared container so the full app reuses the same key. Extensions and App Clips need the entitlement too.
 

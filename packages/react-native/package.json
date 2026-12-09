@@ -1,6 +1,6 @@
 {
   "name": "@attestkit/react-native",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "App attestation for React Native: Google Play Integrity, Android Key Attestation and Apple App Attest. New Architecture (TurboModule).",
   "license": "Apache-2.0",
   "main": "lib/index.js",

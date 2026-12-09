@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'attestkit_flutter'
-  s.version          = '0.1.0'
+  s.version          = '0.1.1'
   s.summary          = 'App attestation for Flutter on iOS (Apple App Attest).'
   s.description      = 'Flutter plugin wrapping the AttestKit iOS SDK: App Attest and optional user-auth Secure Enclave keys.'
   s.homepage         = 'https://github.com/sriharsha-y/attestkit'

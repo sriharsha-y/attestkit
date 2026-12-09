@@ -1,6 +1,6 @@
 {
   "name": "@attestkit/verifier",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Server-side verification for Google Play Integrity, Android Key Attestation and Apple App Attest. Node.js / TypeScript.",
   "license": "Apache-2.0",
   "type": "module",
