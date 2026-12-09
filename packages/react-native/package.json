@@ -37,7 +37,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/sriharsha-y/attestkit.git",
+    "url": "git+https://github.com/sriharsha-y/attestkit.git",
     "directory": "packages/react-native"
   },
   "homepage": "https://github.com/sriharsha-y/attestkit/tree/main/docs/react-native.md",
