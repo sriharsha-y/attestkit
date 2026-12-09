@@ -63,7 +63,7 @@ The React Native and Flutter packages need `attestkit-android` from Maven Centra
    ```bash
    npm ci
    (cd packages/verifier-node && npm publish --access public)          # builds first (prepack)
-   (cd packages/react-native && npm install && npm run build && npm publish --access public)
+   (cd packages/react-native && npm install && npm publish --access public)          # builds first (prepack)
    (cd packages/flutter && flutter pub publish)
    ```
 
@@ -89,6 +89,6 @@ The React Native and Flutter packages need `attestkit-android` from Maven Centra
 
 5. In the **Actions** tab, open the Release run and approve each pending `release` deployment. Expect up to three prompts: Maven Central first; then, once Maven Central serves the new Android SDK, npm and, a little later, pub.dev (its publish step waits for its own validation and packaging jobs).
 
-The workflow first checks that the tag is on `main`, that every package has the tag's version, that `CHANGELOG.md` has a dated section for it, and that the Node build and tests pass. It then publishes to Maven Central, waits until Maven Central serves the Android SDK, publishes npm and pub.dev, and, when every publish job has succeeded or been skipped, creates the GitHub release from the `CHANGELOG.md` section.
+The workflow first checks that the tag is on `main`, that every package has the tag's version, that `CHANGELOG.md` has a dated section for it, and that the Node build and tests pass. It then publishes to Maven Central, waits until Maven Central serves the Android SDK, publishes npm and pub.dev (the npm tarballs are built in a separate job without publish rights, then published as-is with scripts disabled), and, when every publish job has succeeded or been skipped, creates the GitHub release from the `CHANGELOG.md` section.
 
 **Re-running a failed release.** Use **Re-run all jobs**; registries that already serve the version are skipped. Maven Central is checked on `repo1.maven.org`, which can lag behind a successful publish. Before re-running after the Maven job ran, check the [Central deployments page](https://central.sonatype.com/publishing/deployments): if the version is already published, wait until `repo1.maven.org` serves its POM, or a re-run will upload it again and fail.
