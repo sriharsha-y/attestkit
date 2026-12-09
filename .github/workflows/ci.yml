@@ -124,3 +124,58 @@ jobs:
       - name: Build iOS (no code signing)
         working-directory: packages/flutter/example
         run: flutter build ios --debug --no-codesign
+
+  react-native-example-android:
+    name: React Native example (Android build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Publish the Android SDK to mavenLocal
+        working-directory: packages/android
+        run: ./gradlew :attestkit:publishToMavenLocal
+      - name: Create the example app
+        run: |
+          (cd packages/react-native && npm pack --pack-destination "$RUNNER_TEMP")
+          cd "$RUNNER_TEMP"
+          npx --yes @react-native-community/cli@21.1.2 init AttestKitExample --version 0.88.2 --skip-git-init --skip-install
+          cd AttestKitExample
+          npm install --no-audit --no-fund
+          npm install --no-audit --no-fund "$RUNNER_TEMP"/attestkit-react-native-*.tgz
+          cp "$GITHUB_WORKSPACE/packages/react-native/example/App.tsx" App.tsx
+          printf '\nallprojects {\n    repositories {\n        mavenLocal()\n    }\n}\n' >> android/build.gradle
+      - name: Build debug APK
+        working-directory: ${{ runner.temp }}/AttestKitExample/android
+        run: ./gradlew assembleDebug --no-daemon
+
+  react-native-example-ios:
+    name: React Native example (iOS build)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Create the example app
+        run: |
+          (cd packages/react-native && npm pack --pack-destination "$RUNNER_TEMP")
+          cd "$RUNNER_TEMP"
+          npx --yes @react-native-community/cli@21.1.2 init AttestKitExample --version 0.88.2 --skip-git-init --skip-install
+          cd AttestKitExample
+          npm install --no-audit --no-fund
+          npm install --no-audit --no-fund "$RUNNER_TEMP"/attestkit-react-native-*.tgz
+          cp "$GITHUB_WORKSPACE/packages/react-native/example/App.tsx" App.tsx
+          cd ios && pod install
+      - name: Build for the iOS Simulator (no code signing)
+        working-directory: ${{ runner.temp }}/AttestKitExample/ios
+        run: >
+          xcodebuild -workspace AttestKitExample.xcworkspace -scheme AttestKitExample
+          -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO build
