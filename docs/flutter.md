@@ -7,7 +7,8 @@ dependencies:
   attestkit_flutter: ^0.1.0
 ```
 
-Until the native SDKs are published: on Android run `cd packages/android && ./gradlew publishToMavenLocal`; on iOS add `pod 'AttestKit', :path => '<path to this repo>'` to `ios/Podfile`.
+- **iOS:** set `platform :ios, '14.0'` in `ios/Podfile`. The Swift core is bundled inside the plugin.
+- **Android:** until `attestkit-android` is on Maven Central, run `cd packages/android && ./gradlew publishToMavenLocal`, add `mavenLocal()` to `allprojects.repositories` in `android/build.gradle(.kts)`, and set `minSdk = 24`.
 
 For the optional biometric prompt on Android, `MainActivity` must extend `FlutterFragmentActivity`.
 
@@ -47,7 +48,11 @@ Send `body` exactly as signed. Optional Play Integrity: `AttestKitAndroid.prepar
 
 ## Optional user authentication
 
-- Android: `generateAttestedKey(alias, challenge, userAuthentication: const UserAuthentication())`, then `signRequestWithPrompt(alias, body, challenge, title: 'Confirm')`.
+- Android: `generateAttestedKey(alias, challenge, userAuthentication: const UserAuthentication())`, then `signRequestWithPrompt(alias, body, challenge, title: 'Confirm')`. Pass `allowDeviceCredential: true` to both if the PIN should also be accepted (Android 11+).
 - iOS: `createUserAuthKey(tag)`, then `signRequestWithUserAuthKey(tag, body, challenge, 'Confirm payment')`.
 
 Errors throw `AttestKitException` with a `code`.
+
+## Example app
+
+See [`packages/flutter/example`](../packages/flutter/example).

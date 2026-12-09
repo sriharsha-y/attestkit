@@ -3,7 +3,7 @@
 Requirements: iOS 14+, a real device (App Attest doesn't run on the Simulator), and the **App Attest** capability on your App ID.
 
 **Swift Package Manager:** add `https://github.com/sriharsha-y/attestkit` and the `AttestKit` product.
-**CocoaPods:** `pod 'AttestKit'` (once published).
+**CocoaPods:** CocoaPods trunk stopped accepting new pods in December 2026, so use `pod 'AttestKit', :git => 'https://github.com/sriharsha-y/attestkit.git', :tag => 'v0.1.0'` (once tagged). The React Native and Flutter packages bundle the iOS core and need neither.
 
 ## Entitlement
 
@@ -52,7 +52,7 @@ let publicKeyDER = try UserAuthKey.create(tag: "confirm-key", policy: .biometryC
 let signature = try UserAuthKey.signRequest(tag: "confirm-key", body: body, challenge: challenge, reason: "Confirm payment")
 ```
 
-Add `NSFaceIDUsageDescription` to Info.plist. The server verifies the signature with `verifyDeviceSignature`. Unlike Android, your server can't see the rule itself; it trusts that your app created the key with it.
+Add `NSFaceIDUsageDescription` to Info.plist. `sign` blocks while the prompt is shown, so call it off the main thread. The key needs a device passcode and is deleted if the passcode is removed. The server verifies the signature with `verifyDeviceSignature`. Unlike Android, your server can't see the rule itself; it trusts that your app created the key with it.
 
 ## Errors
 

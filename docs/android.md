@@ -56,19 +56,18 @@ keys.generateAttestedKey(
     KeyOptions(userAuthentication = UserAuthentication(timeoutSeconds = 0)),
 )
 
+val auth = UserAuthentication(timeoutSeconds = 0)
 val signature = keys.signWithPrompt(
     activity, "confirm-key", Binding.clientData(body, challengeBytes),
-    BiometricPrompt.PromptInfo.Builder()
-        .setTitle("Confirm")
-        .setNegativeButtonText("Cancel")
-        .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-        .build(),
+    keys.promptInfo(title = "Confirm", subtitle = null, cancelText = "Cancel", auth = auth),
 )
 ```
 
 - `timeoutSeconds = 0`: every signature needs a fresh prompt. `N`: any authentication in the last N seconds unlocks the key.
 - The rule is fixed at creation and is visible to your server in the attestation (`result.userAuth`).
 - A key has one rule; apps wanting both silent and confirmed signing create two keys.
+- `promptInfo(...)` builds a prompt that matches the key (PIN allowed only if the key allows it, on Android 11+).
+- `signWithPrompt` must run while the activity is resumed; for time-window keys it prompts only when the window has expired.
 
 ## Errors
 

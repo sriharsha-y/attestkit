@@ -21,11 +21,12 @@ New to this? Read [How attestation works](docs/how-it-works.md).
 | Package | Path | Install (once published) |
 |---|---|---|
 | Android SDK (Kotlin) | [`packages/android`](packages/android) | `io.github.sriharsha-y:attestkit-android` |
-| iOS SDK (Swift) | [`packages/ios`](packages/ios) | Swift Package Manager: this repo URL, or CocoaPods `AttestKit` |
+| iOS SDK (Swift) | [`packages/ios`](packages/ios) | Swift Package Manager: this repo URL (or CocoaPods from git) |
 | React Native (New Architecture) | [`packages/react-native`](packages/react-native) | `@attestkit/react-native` |
 | Flutter plugin | [`packages/flutter`](packages/flutter) | `attestkit_flutter` |
 | Server verifier (Node.js / TypeScript) | [`packages/verifier-node`](packages/verifier-node) | `@attestkit/verifier` |
 | Example server (**example only**) | [`examples/server-node`](examples/server-node) | — |
+| Example apps (**example only**) | [`packages/react-native/example`](packages/react-native/example), [`packages/flutter/example`](packages/flutter/example) | — |
 
 ## Quick start
 

@@ -7,6 +7,7 @@ Thanks for helping. A few ground rules keep a security project trustworthy.
 - **Write from the official docs.** Implementations follow Google's and Apple's published specifications. Link the spec in your pull request.
 - **Security checks need tests.** Every check in a verifier needs a test that proves a bad input is rejected.
 - **Keep the binding convention identical everywhere:** `clientData = UTF-8(body) || challengeBytes`. See [how it works](docs/how-it-works.md#binding).
+- **iOS core is copied into the wrappers.** After changing `packages/ios/Sources/AttestKit`, run `node scripts/sync-ios-core.mjs` (CI checks it).
 - **Examples stay examples.** Anything that lowers security for testing sits behind an explicit, off-by-default flag.
 
 ## Layout

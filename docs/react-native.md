@@ -7,10 +7,10 @@ npm install @attestkit/react-native
 cd ios && pod install
 ```
 
-Until the native SDKs are published, local development needs:
+- **iOS:** nothing extra. The Swift core is bundled inside the pod.
+- **Android:** until `attestkit-android` is on Maven Central, run `cd packages/android && ./gradlew publishToMavenLocal` and add `mavenLocal()` to your app's repositories (for example an `allprojects { repositories { mavenLocal() } }` block in `android/build.gradle`).
 
-- Android: `cd packages/android && ./gradlew publishToMavenLocal` (the module's build.gradle already lists `mavenLocal()`).
-- iOS: in your Podfile, `pod 'AttestKit', :path => '<path to this repo>'`.
+Works with Android Gradle Plugin 8 and 9.
 
 ## Register
 
@@ -49,7 +49,11 @@ Send `body` exactly as signed. Optional Play Integrity: `AttestKit.android.prepa
 
 ## Optional user authentication
 
-- Android: `generateAttestedKey(alias, challenge, { userAuthentication: { timeoutSeconds: 0 } })`, then `signRequestWithPrompt(alias, body, challenge, { title: 'Confirm' })`.
+- Android: `generateAttestedKey(alias, challenge, { userAuthentication: { timeoutSeconds: 0 } })`, then `signRequestWithPrompt(alias, body, challenge, { title: 'Confirm' })`. Pass `allowDeviceCredential: true` in both if the PIN should also be accepted (Android 11+).
 - iOS: `createUserAuthKey(tag)`, then `signRequestWithUserAuthKey(tag, body, challenge, 'Confirm payment')`.
 
 Errors reject with a `code` (for example `INVALID_KEY`, `USER_CANCELLED`, `UNSUPPORTED_PLATFORM`).
+
+## Example app
+
+See [`packages/react-native/example`](../packages/react-native/example).
