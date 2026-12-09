@@ -176,9 +176,11 @@ jobs:
         working-directory: packages/flutter/example
         run: |
           flutter create --platforms=android --org io.github.sriharshay .
-          sed -i 's/mavenCentral()/mavenCentral()\n        mavenLocal()/' android/build.gradle.kts
+          # Resolve the SDK only from mavenLocal, so the build uses this commit's SDK, not a published one.
+          sed -i 's/mavenCentral()/mavenCentral()\n        exclusiveContent { forRepository { mavenLocal() }; filter { includeGroup("io.github.sriharsha-y") } }/' android/build.gradle.kts
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/' android/app/build.gradle.kts
           grep -n "mavenLocal\|minSdk" android/build.gradle.kts android/app/build.gradle.kts
+          grep -q "exclusiveContent" android/build.gradle.kts
       - name: Build debug APK
         working-directory: packages/flutter/example
         run: flutter build apk --debug
@@ -231,7 +233,8 @@ jobs:
           npm install --no-audit --no-fund
           npm install --no-audit --no-fund "$RUNNER_TEMP"/attestkit-react-native-*.tgz
           cp "$GITHUB_WORKSPACE/packages/react-native/example/App.tsx" App.tsx
-          printf '\nallprojects {\n    repositories {\n        mavenLocal()\n    }\n}\n' >> android/build.gradle
+          # Resolve the SDK only from mavenLocal, so the build uses this commit's SDK, not a published one.
+          printf '\nallprojects {\n    repositories {\n        exclusiveContent {\n            forRepository { mavenLocal() }\n            filter { includeGroup "io.github.sriharsha-y" }\n        }\n    }\n}\n' >> android/build.gradle
       - name: Build debug APK
         working-directory: ${{ runner.temp }}/AttestKitExample/android
         run: ./gradlew assembleDebug --no-daemon
