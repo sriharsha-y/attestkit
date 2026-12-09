@@ -1,0 +1,242 @@
+package io.github.sriharshay.attestkit
+
+import android.os.Build
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.security.keystore.KeyInfo
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import java.security.KeyFactory
+import java.security.KeyPairGenerator
+import java.security.KeyStore
+import java.security.PrivateKey
+import java.security.Signature
+import java.security.spec.ECGenParameterSpec
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+
+/**
+ * Optional rule that makes the chip refuse to sign until the user authenticates.
+ * The rule is fixed when the key is created and appears in the attestation certificate,
+ * so your server can check it.
+ */
+data class UserAuthentication(
+    /** 0 = every signature needs a fresh prompt; N = any authentication in the last N seconds unlocks the key. */
+    val timeoutSeconds: Int = 0,
+    /** Also accept the device PIN, pattern or password (API 30+; older devices always allow it for timeouts > 0). */
+    val allowDeviceCredential: Boolean = false,
+    /** Stop the key working if a new biometric is enrolled. */
+    val invalidateOnNewBiometric: Boolean = true,
+)
+
+data class KeyOptions(
+    /** Use StrongBox when the device has it; falls back to the TEE otherwise. */
+    val preferStrongBox: Boolean = true,
+    /** Null (default) = the key signs silently. */
+    val userAuthentication: UserAuthentication? = null,
+)
+
+/** Result of [KeyAttestationClient.generateAttestedKey]. Send [certificateChain] to your server. */
+data class AttestedKey(
+    val alias: String,
+    /** DER certificates, leaf first. */
+    val certificateChain: List<ByteArray>,
+    val strongBox: Boolean,
+)
+
+/**
+ * Android Key Attestation: creates EC P-256 keys inside the TEE or StrongBox, returns the
+ * attestation certificate chain, and signs data with those keys.
+ */
+class KeyAttestationClient {
+    private val keyStore: KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+
+    /**
+     * Creates (or replaces) the key [alias] with the server's [challenge] embedded in its
+     * attestation certificate. Runs on the calling thread and can take a while on StrongBox:
+     * call it off the main thread.
+     */
+    fun generateAttestedKey(alias: String, challenge: ByteArray, options: KeyOptions = KeyOptions()): AttestedKey {
+        require(challenge.isNotEmpty() && challenge.size <= 128) { "Challenge must be 1-128 bytes" }
+        val wantStrongBox = options.preferStrongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+        val usedStrongBox = try {
+            generate(alias, challenge, options, wantStrongBox)
+            wantStrongBox
+        } catch (e: Exception) {
+            if (!wantStrongBox) throw AttestKitException(AttestKitErrorCode.KEY_GENERATION_FAILED, "Key generation failed", e)
+            // Some devices report StrongBox problems without StrongBoxUnavailableException, so retry in the TEE on any failure.
+            try {
+                generate(alias, challenge, options, false)
+                false
+            } catch (e2: Exception) {
+                e2.addSuppressed(e)
+                throw AttestKitException(AttestKitErrorCode.KEY_GENERATION_FAILED, "Key generation failed", e2)
+            }
+        }
+        val chain = keyStore.getCertificateChain(alias)
+            ?: throw AttestKitException(AttestKitErrorCode.KEY_GENERATION_FAILED, "No attestation chain for $alias")
+        return AttestedKey(alias, chain.map { it.encoded }, usedStrongBox)
+    }
+
+    /** Signs [data] with a key that has no user-auth rule (or whose time window is still open). */
+    fun sign(alias: String, data: ByteArray): ByteArray {
+        if (needsPerUseAuth(alias)) {
+            throw AttestKitException(AttestKitErrorCode.USER_AUTH_REQUIRED, "Key $alias needs a prompt for every use; call signWithPrompt")
+        }
+        return signBytes(signatureFor(alias), data)
+    }
+
+    /** Signs `body ‖ challenge` using the shared binding convention. */
+    fun signRequest(alias: String, body: String, challenge: ByteArray): ByteArray = sign(alias, Binding.clientData(body, challenge))
+
+    /**
+     * Shows a BiometricPrompt and signs [data] with a key that has a user-authentication rule.
+     *
+     * - Every-use keys (timeout 0): the prompt is tied to this exact signature (CryptoObject).
+     * - Time-window keys (timeout N): the prompt runs only if the window has expired, then signs.
+     *
+     * [promptInfo] must be compatible with the key's rule; see [promptInfo]. Must be called while
+     * [activity] is resumed.
+     */
+    suspend fun signWithPrompt(
+        activity: FragmentActivity,
+        alias: String,
+        data: ByteArray,
+        promptInfo: BiometricPrompt.PromptInfo,
+    ): ByteArray = withContext(Dispatchers.Main.immediate) {
+        if (!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            throw AttestKitException(AttestKitErrorCode.USER_AUTH_FAILED, "Activity is not in the foreground")
+        }
+        val signature = try {
+            signatureFor(alias)
+        } catch (e: AttestKitException) {
+            if (e.code != AttestKitErrorCode.USER_AUTH_REQUIRED) throw e
+            null // time-window key whose window has expired
+        }
+        if (signature != null && !needsPerUseAuth(alias)) {
+            // Window still open (or no rule): sign without prompting.
+            return@withContext signBytes(signature, data)
+        }
+        val result = authenticate(activity, promptInfo, signature?.let { BiometricPrompt.CryptoObject(it) })
+        val s = result.cryptoObject?.signature ?: signatureFor(alias)
+        signBytes(s, data)
+    }
+
+    /** Builds prompt options that match a key created with [auth]. */
+    fun promptInfo(title: String, subtitle: String?, cancelText: String, auth: UserAuthentication): BiometricPrompt.PromptInfo {
+        val b = BiometricPrompt.PromptInfo.Builder().setTitle(title)
+        if (!subtitle.isNullOrEmpty()) b.setSubtitle(subtitle)
+        // Device credential with a CryptoObject is only supported from Android 11 (API 30).
+        if (auth.allowDeviceCredential && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+        } else {
+            b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG).setNegativeButtonText(cancelText)
+        }
+        return b.build()
+    }
+
+    private fun needsPerUseAuth(alias: String): Boolean {
+        val key = keyStore.getKey(alias, null) as? PrivateKey ?: return false
+        return try {
+            val info = KeyFactory.getInstance(key.algorithm, ANDROID_KEYSTORE).getKeySpec(key, KeyInfo::class.java)
+            // 0 (setUserAuthenticationParameters) or -1 (legacy API) both mean "every use".
+            info.isUserAuthenticationRequired && info.userAuthenticationValidityDurationSeconds <= 0
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun signBytes(signature: Signature, data: ByteArray): ByteArray = try {
+        signature.update(data)
+        signature.sign()
+    } catch (e: Exception) {
+        throw AttestKitException(AttestKitErrorCode.SIGNING_FAILED, "Signing failed", e)
+    }
+
+    private suspend fun authenticate(
+        activity: FragmentActivity,
+        promptInfo: BiometricPrompt.PromptInfo,
+        crypto: BiometricPrompt.CryptoObject?,
+    ): BiometricPrompt.AuthenticationResult = suspendCancellableCoroutine { cont ->
+        // Constructed and shown on the main thread, as BiometricPrompt requires.
+        val prompt = BiometricPrompt(
+            activity,
+            ContextCompat.getMainExecutor(activity),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    if (cont.isActive) cont.resume(result)
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    val code = when (errorCode) {
+                        BiometricPrompt.ERROR_USER_CANCELED, BiometricPrompt.ERROR_NEGATIVE_BUTTON -> AttestKitErrorCode.USER_CANCELLED
+                        else -> AttestKitErrorCode.USER_AUTH_FAILED
+                    }
+                    if (cont.isActive) cont.resumeWithException(AttestKitException(code, errString.toString()))
+                }
+            },
+        )
+        if (crypto != null) prompt.authenticate(promptInfo, crypto) else prompt.authenticate(promptInfo)
+        cont.invokeOnCancellation { activity.runOnUiThread { prompt.cancelAuthentication() } }
+    }
+
+    fun hasKey(alias: String): Boolean = keyStore.containsAlias(alias)
+
+    fun deleteKey(alias: String) {
+        if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
+    }
+
+    /** An initialised [Signature] for [alias], e.g. to wrap in your own BiometricPrompt.CryptoObject. */
+    fun signatureFor(alias: String): Signature {
+        val key = keyStore.getKey(alias, null) as? PrivateKey
+            ?: throw AttestKitException(AttestKitErrorCode.KEY_NOT_FOUND, "No key named $alias")
+        return try {
+            Signature.getInstance("SHA256withECDSA").apply { initSign(key) }
+        } catch (e: android.security.keystore.UserNotAuthenticatedException) {
+            throw AttestKitException(AttestKitErrorCode.USER_AUTH_REQUIRED, "User must authenticate before using $alias", e)
+        } catch (e: android.security.keystore.KeyPermanentlyInvalidatedException) {
+            throw AttestKitException(AttestKitErrorCode.KEY_NOT_FOUND, "Key $alias was invalidated (biometrics changed)", e)
+        }
+    }
+
+    private fun generate(alias: String, challenge: ByteArray, options: KeyOptions, strongBox: Boolean) {
+        val builder = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
+            .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
+            .setDigests(KeyProperties.DIGEST_SHA256)
+            .setAttestationChallenge(challenge)
+
+        if (strongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) builder.setIsStrongBoxBacked(true)
+
+        options.userAuthentication?.let { auth ->
+            builder.setUserAuthenticationRequired(true)
+            builder.setInvalidatedByBiometricEnrollment(auth.invalidateOnNewBiometric)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val types = if (auth.allowDeviceCredential) {
+                    KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL
+                } else {
+                    KeyProperties.AUTH_BIOMETRIC_STRONG
+                }
+                builder.setUserAuthenticationParameters(auth.timeoutSeconds, types)
+            } else {
+                // -1 means "every use"; this API predates per-type control.
+                @Suppress("DEPRECATION")
+                builder.setUserAuthenticationValidityDurationSeconds(if (auth.timeoutSeconds == 0) -1 else auth.timeoutSeconds)
+            }
+        }
+
+        val generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, ANDROID_KEYSTORE)
+        generator.initialize(builder.build())
+        generator.generateKeyPair()
+    }
+
+
+    companion object {
+        const val ANDROID_KEYSTORE = "AndroidKeyStore"
+    }
+}
