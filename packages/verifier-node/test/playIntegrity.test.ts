@@ -48,6 +48,13 @@ describe('evaluatePlayIntegrity', () => {
 });
 
 describe('decodePlayIntegrityToken', () => {
+  it('maps a non-JSON response to UPSTREAM_ERROR', async () => {
+    const fetchImpl = (async () => new Response('<html>proxy error</html>', { status: 200 })) as unknown as typeof fetch;
+    await expect(
+      decodePlayIntegrityToken('tok', { packageName: 'com.example.app', getAccessToken: async () => 'at', fetchImpl }),
+    ).rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });
+  });
+
   it('posts the token to Google and returns the payload', async () => {
     let url = '';
     let body = '';
