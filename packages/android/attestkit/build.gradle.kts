@@ -2,6 +2,7 @@ plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
     id("maven-publish")
+    id("signing")
 }
 
 android {
@@ -63,8 +64,38 @@ publishing {
                         url.set("https://www.apache.org/licenses/LICENSE-2.0")
                     }
                 }
-                scm { url.set("https://github.com/sriharsha-y/attestkit") }
+                developers {
+                    developer {
+                        id.set("sriharsha-y")
+                        name.set("Harsha Yarabarla")
+                        url.set("https://github.com/sriharsha-y")
+                    }
+                }
+                scm {
+                    url.set("https://github.com/sriharsha-y/attestkit")
+                    connection.set("scm:git:https://github.com/sriharsha-y/attestkit.git")
+                    developerConnection.set("scm:git:ssh://git@github.com/sriharsha-y/attestkit.git")
+                }
             }
         }
+    }
+    repositories {
+        // A local Maven-layout folder that the release workflow zips and uploads
+        // to the Maven Central Publisher API.
+        maven {
+            name = "centralBundle"
+            url = uri(layout.buildDirectory.dir("central-bundle"))
+        }
+    }
+}
+
+// Maven Central requires a .asc signature for every file. Signing runs only when
+// the key is provided (the release workflow passes it as
+// ORG_GRADLE_PROJECT_signingInMemoryKey), so local and CI builds need no key.
+val signingKey = providers.gradleProperty("signingInMemoryKey").orNull
+if (signingKey != null) {
+    signing {
+        useInMemoryPgpKeys(signingKey, providers.gradleProperty("signingInMemoryKeyPassword").orNull)
+        sign(publishing.publications["release"])
     }
 }

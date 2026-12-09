@@ -4,13 +4,62 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older run. Runs on main always finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # Pull requests run only the jobs their changed files need; Markdown-only
+  # changes run none. Pushes to main and manual runs run everything.
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      node: ${{ steps.filter.outputs.node }}
+      android: ${{ steps.filter.outputs.android }}
+      ios: ${{ steps.filter.outputs.ios }}
+      rn: ${{ steps.filter.outputs.rn }}
+      flutter: ${{ steps.filter.outputs.flutter }}
+      flutter_android: ${{ steps.filter.outputs.flutter_android }}
+      flutter_ios: ${{ steps.filter.outputs.flutter_ios }}
+      rn_android: ${{ steps.filter.outputs.rn_android }}
+      rn_ios: ${{ steps.filter.outputs.rn_ios }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The pull request merge commit and its first parent (the base branch).
+          fetch-depth: 2
+      - id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            git diff --no-renames --name-only HEAD^1 HEAD | tee /dev/stderr | scripts/ci-changes.sh >> "$GITHUB_OUTPUT"
+          else
+            scripts/ci-changes.sh --all >> "$GITHUB_OUTPUT"
+          fi
+          cat "$GITHUB_OUTPUT"
+
+  versions:
+    name: Versions in lockstep
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node scripts/version.mjs check
+
   verifier-node:
     name: Node verifier + example server
+    needs: changes
+    if: needs.changes.outputs.node == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -24,9 +73,16 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm test
+      - name: npm package contents
+        run: |
+          npm pack --dry-run --workspace @attestkit/verifier 2>&1 | tee "$RUNNER_TEMP/pack.txt"
+          grep -q "dist/index.js" "$RUNNER_TEMP/pack.txt"
+          grep -q "LICENSE" "$RUNNER_TEMP/pack.txt"
 
   android:
     name: Android SDK
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -39,9 +95,16 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew :attestkit:testDebugUnitTest :attestkit:assembleRelease
+      - name: Maven Central bundle (unsigned) has the required files
+        run: |
+          ./gradlew :attestkit:publishReleasePublicationToCentralBundleRepository
+          version=$(sed -n 's/^VERSION_NAME=//p' gradle.properties)
+          ../../scripts/check-maven-bundle.sh attestkit/build/central-bundle "$version"
 
   ios:
     name: iOS SDK
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -52,6 +115,8 @@ jobs:
 
   react-native:
     name: React Native (TypeScript)
+    needs: changes
+    if: needs.changes.outputs.rn == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -63,9 +128,17 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
+      - name: npm package contents
+        run: |
+          npm run build
+          npm pack --dry-run 2>&1 | tee "$RUNNER_TEMP/pack.txt"
+          grep -q "lib/index.js" "$RUNNER_TEMP/pack.txt"
+          grep -q "README.md" "$RUNNER_TEMP/pack.txt"
 
   flutter:
     name: Flutter plugin (Dart)
+    needs: changes
+    if: needs.changes.outputs.flutter == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -78,9 +151,13 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      - name: pub.dev package validation (fails on warnings, like the release)
+        run: flutter pub publish --dry-run
 
   flutter-example-android:
     name: Flutter example (Android build)
+    needs: changes
+    if: needs.changes.outputs.flutter_android == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -108,6 +185,8 @@ jobs:
 
   flutter-example-ios:
     name: Flutter example (iOS build)
+    needs: changes
+    if: needs.changes.outputs.flutter_ios == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -127,6 +206,8 @@ jobs:
 
   react-native-example-android:
     name: React Native example (Android build)
+    needs: changes
+    if: needs.changes.outputs.rn_android == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -157,6 +238,8 @@ jobs:
 
   react-native-example-ios:
     name: React Native example (iOS build)
+    needs: changes
+    if: needs.changes.outputs.rn_ios == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -179,3 +262,30 @@ jobs:
           xcodebuild -workspace AttestKitExample.xcworkspace -scheme AttestKitExample
           -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
           CODE_SIGNING_ALLOWED=NO build
+
+  # The one check to mark as required in branch protection: skipped jobs pass,
+  # failed or cancelled jobs fail.
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs:
+      - changes
+      - versions
+      - verifier-node
+      - android
+      - ios
+      - react-native
+      - flutter
+      - flutter-example-android
+      - flutter-example-ios
+      - react-native-example-android
+      - react-native-example-ios
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) exit 1 ;; esac
+          done
