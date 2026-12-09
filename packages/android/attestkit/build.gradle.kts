@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "io.github.sriharshay.attestkit"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         minSdk = 24
@@ -31,18 +31,22 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        // Keep the published metadata readable by apps on older Kotlin compilers.
+        languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_1)
+        apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_1)
     }
 }
 
 dependencies {
-    // Versions are pinned; check for newer releases before publishing.
+    // Versions are pinned; check for newer releases before publishing. Library dependencies set a
+    // floor for apps (compileSdk, Kotlin), so they stay at the newest versions that don't raise it.
     implementation("com.google.android.play:integrity:1.6.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // 1.10.2 is the newest line built with Kotlin 2.1, matching apiVersion above.
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    // biometric 1.4.0 requires apps to compile against API 36.1; stay on 1.1.0 until 0.2.
     api("androidx.biometric:biometric:1.1.0")
-    implementation("androidx.core:core:1.13.1")
-    implementation("androidx.lifecycle:lifecycle-common:2.8.7")
-    api("androidx.fragment:fragment-ktx:1.8.5")
+    api("androidx.fragment:fragment:1.8.9")
 
     testImplementation("junit:junit:4.13.2")
 }
