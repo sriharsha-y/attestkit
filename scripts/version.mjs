@@ -29,6 +29,7 @@ const textTargets = [
   ['docs/android.md', new RegExp(`io\\.github\\.sriharsha-y:attestkit-android:${V}"`)],
   ['docs/flutter.md', new RegExp(`attestkit_flutter: \\^${V}`)],
   ['docs/ios.md', new RegExp(`:tag => 'v${V}'`)],
+  ['README.md', new RegExp(`^> Status: \\*\\*${V}`, 'm')],
 ];
 
 // JSON files: [file, path to the value].

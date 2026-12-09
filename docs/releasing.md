@@ -75,6 +75,29 @@ The React Native and Flutter packages need `attestkit-android` from Maven Centra
 5. Do the trusted-publishing setup for npm and pub.dev above.
 6. Back in the Release run, choose **Re-run all jobs** (not "failed jobs", so the checks run again). Every registry now has 0.1.0, so the publish jobs are skipped and the GitHub release is created.
 
+## Choosing the version
+
+All packages share one version, so the release takes the **largest** bump any package needs. With Claude Code, `/release` works this out from the changes since the last tag and opens the release pull request (see `.claude/skills/release/SKILL.md`).
+
+| Change since the last tag | Before 1.0 | From 1.0 |
+|---|---|---|
+| Breaking (below) | minor: 0.1.4 → 0.2.0 | major: 1.4.2 → 2.0.0 |
+| New feature, backwards compatible | patch: 0.1.4 → 0.1.5 | minor: 1.4.2 → 1.5.0 |
+| Bug or security fix, docs, CI only | patch | patch |
+
+Before 1.0 the minor number acts as the major one. npm and pub.dev read `^0.1.0` as "below 0.2.0", so a 0.2.0 never reaches apps automatically, and 0.1.x patches always do.
+
+A change is **breaking** when an app or server that works today could fail to build, fail to run, or reject genuine devices after upgrading:
+
+- A public API is removed, renamed or changes signature, in any of: the verifier's exports (`packages/verifier-node/src/index.ts`), Kotlin (`packages/android/attestkit/src/main/java`), Swift (`packages/ios/Sources/AttestKit`), React Native (`packages/react-native/src/index.ts` and the TurboModule spec) or Flutter (`packages/flutter/lib`). Adding a parameter to a Kotlin data class or constructor breaks binary compatibility even when it has a default.
+- An error code is removed or renamed, or an existing failure now reports a different code.
+- The binding convention or any wire format changes (`body ‖ challenge`, encodings, signature format), so apps and servers on different versions disagree.
+- A default verifier policy now rejects genuine devices or apps that it accepted before. Rejecting input that should never have passed (forged, malformed or attacker-chosen) is a security fix, not a breaking change; say so in the changelog.
+- A minimum goes up: Node.js `engines`, Android `minSdk`, `compileSdk` or Kotlin/AGP needed by apps, the iOS deployment target, the React Native peer range, or the Dart/Flutter SDK constraint.
+- A package name, Maven coordinate or import path changes.
+
+When unsure, call it breaking: a version bump that is too big costs little, and one that is too small breaks someone's build.
+
 ## Every later release
 
 1. On a branch, set the version everywhere:
@@ -85,14 +108,20 @@ The React Native and Flutter packages need `attestkit-android` from Maven Centra
 
 2. Add a `## 0.2.0 (YYYY-MM-DD)` section at the top of `CHANGELOG.md`, then run `node scripts/version.mjs changelog` to copy it to the Flutter package.
 3. Open a pull request. CI checks that every version matches. Merge it.
-4. Tag the merge commit on `main` and push the tag:
+4. Check `main` before tagging, because a pushed tag can't be deleted or moved:
 
    ```bash
    git checkout main && git pull
+   node scripts/version.mjs check v0.2.0 --release
+   ```
+
+5. Tag the merge commit on `main` and push the tag:
+
+   ```bash
    git tag v0.2.0 && git push origin v0.2.0
    ```
 
-5. In the **Actions** tab, open the Release run and approve each pending `release` deployment. Expect up to three prompts: Maven Central first; then, once Maven Central serves the new Android SDK, npm and, a little later, pub.dev (its publish step waits for its own validation and packaging jobs).
+6. In the **Actions** tab, open the Release run and approve each pending `release` deployment. Expect up to three prompts: Maven Central first; then, once Maven Central serves the new Android SDK, npm and, a little later, pub.dev (its publish step waits for its own validation and packaging jobs).
 
 The workflow first checks that the tag is on `main`, that every package has the tag's version, that `CHANGELOG.md` has a dated section for it, and that the Node build and tests pass. It then publishes to Maven Central, waits until Maven Central serves the Android SDK, publishes npm and pub.dev (the npm tarballs are built in a separate job without publish rights, then published as-is with scripts disabled), and, when every publish job has succeeded or been skipped, creates the GitHub release from the `CHANGELOG.md` section.
 
