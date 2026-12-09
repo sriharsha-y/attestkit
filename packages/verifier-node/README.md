@@ -1,6 +1,6 @@
 # @attestkit/verifier
 
-Server-side verification for **Google Play Integrity**, **Android Key Attestation** and **Apple App Attest** in Node.js / TypeScript. Part of [AttestKit](https://github.com/sriharsha-y/attestkit). Requires Node.js 22.12 or later.
+Server-side verification for **Google Play Integrity**, **Android Key Attestation** and **Apple App Attest** in Node.js / TypeScript. Part of [AttestKit](https://github.com/sriharsha-y/attestkit). Requires Node.js 22.12 or later. It is an ES module; CommonJS code can `require()` it (Node 22.12+), and TypeScript needs 5.8+ with `module` set to `nodenext` or `node20` to type-check that.
 
 The mobile SDKs only *produce* proofs. This package is where trust is decided, so run it on your server, never on the device.
 
