@@ -101,11 +101,12 @@ class AttestkitPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activity
                         AttestKitErrorCode.ACTIVITY_UNAVAILABLE,
                         "No foreground activity, or MainActivity doesn't extend FlutterFragmentActivity",
                     )
-                val info = keys.promptInfo(
+                val info = keys.promptInfoForKey(
+                    call.str("alias"),
                     call.str("title"),
                     call.argument<String>("subtitle"),
                     call.argument<String>("cancelText") ?: "Cancel",
-                    UserAuthentication(allowDeviceCredential = call.argument<Boolean>("allowDeviceCredential") ?: false),
+                    call.argument<Boolean>("allowDeviceCredential") ?: false,
                 )
                 val data = Binding.clientData(call.str("body"), Binding.decodeChallenge(call.str("challenge")))
                 Base64Url.encodeStandard(keys.signWithPrompt(fa, call.str("alias"), data, info))

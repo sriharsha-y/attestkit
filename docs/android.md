@@ -68,7 +68,7 @@ val signature = keys.signWithPrompt(
 - `invalidateOnNewBiometric` (default true) applies only to every-use keys (`timeoutSeconds = 0`); Android ignores it for time-window keys. An invalidated key fails with `KEY_INVALIDATED`: create and register a new one.
 - The rule is fixed at creation and is visible to your server in the attestation (`result.userAuth`).
 - A key has one rule; apps wanting both silent and confirmed signing create two keys.
-- `promptInfo(...)` builds the prompt from the `UserAuthentication` you pass: use the same value as at key creation (the PIN is offered only if it allows it, on Android 11+).
+- `promptInfo(...)` builds the prompt from the `UserAuthentication` you pass: use the same value as at key creation. With `allowDeviceCredential`, the PIN is offered for every-use keys on Android 11+, and for time-window keys on every version (below Android 11 the prompt also accepts weak biometrics; if one is used, signing fails with `USER_AUTH_FAILED`). `promptInfoForKey(alias, ...)` does the same, reading the timeout from the key.
 - `signWithPrompt` must run while the activity is resumed; for time-window keys it prompts only when the window has expired.
 
 ## Errors

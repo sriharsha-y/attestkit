@@ -28,7 +28,10 @@ import kotlinx.coroutines.withContext
 data class UserAuthentication(
     /** 0 = every signature needs a fresh prompt; N = any authentication in the last N seconds unlocks the key. */
     val timeoutSeconds: Int = 0,
-    /** Also accept the device PIN, pattern or password (API 30+; older devices always allow it for timeouts > 0). */
+    /**
+     * Also accept the device PIN, pattern or password. Every-use keys honour it on API 30+ only;
+     * time-window keys accept it on every version (older devices allow it for timeouts > 0 regardless).
+     */
     val allowDeviceCredential: Boolean = false,
     /**
      * Stop the key working if a new biometric is enrolled. Android applies this only to every-use
@@ -132,7 +135,14 @@ class KeyAttestationClient {
             return@withContext signBytes(signature, data)
         }
         val result = authenticate(activity, promptInfo, signature?.let { BiometricPrompt.CryptoObject(it) })
-        val s = result.cryptoObject?.signature ?: signatureFor(alias)
+        val s = result.cryptoObject?.signature ?: try {
+            signatureFor(alias)
+        } catch (e: AttestKitException) {
+            // Below Android 11 a time-window prompt may accept a weak biometric (see promptInfo),
+            // which the Keystore doesn't count as authentication.
+            if (e.code != AttestKitErrorCode.USER_AUTH_REQUIRED) throw e
+            throw AttestKitException(AttestKitErrorCode.USER_AUTH_FAILED, "Authentication did not unlock $alias; use the device credential or a strong biometric", e)
+        }
         signBytes(s, data)
     }
 
@@ -140,13 +150,30 @@ class KeyAttestationClient {
     fun promptInfo(title: String, subtitle: String?, cancelText: String, auth: UserAuthentication): BiometricPrompt.PromptInfo {
         val b = BiometricPrompt.PromptInfo.Builder().setTitle(title)
         if (!subtitle.isNullOrEmpty()) b.setSubtitle(subtitle)
-        // Device credential with a CryptoObject is only supported from Android 11 (API 30).
-        if (auth.allowDeviceCredential && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
-        } else {
-            b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG).setNegativeButtonText(cancelText)
+        val sdk = Build.VERSION.SDK_INT
+        when {
+            // Android 11+: the PIN works for both every-use (CryptoObject) and time-window keys.
+            auth.allowDeviceCredential && sdk >= Build.VERSION_CODES.R ->
+                b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+            // Below Android 11, BIOMETRIC_STRONG | DEVICE_CREDENTIAL is unsupported, but a time-window
+            // key (no CryptoObject) is unlocked by the lock-screen credential, so offer it with the only
+            // supported combination. Every-use keys need a CryptoObject, which needs biometrics here.
+            auth.allowDeviceCredential && auth.timeoutSeconds > 0 ->
+                b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+            else ->
+                b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG).setNegativeButtonText(cancelText)
         }
         return b.build()
+    }
+
+    /**
+     * Like [promptInfo], but reads whether [alias] is an every-use or time-window key from the key itself,
+     * for callers (such as the React Native and Flutter wrappers) that don't keep the creation options.
+     */
+    fun promptInfoForKey(alias: String, title: String, subtitle: String?, cancelText: String, allowDeviceCredential: Boolean): BiometricPrompt.PromptInfo {
+        // Any positive timeout selects the time-window prompt; the exact value doesn't matter here.
+        val timeout = if (needsPerUseAuth(alias)) 0 else 1
+        return promptInfo(title, subtitle, cancelText, UserAuthentication(timeoutSeconds = timeout, allowDeviceCredential = allowDeviceCredential))
     }
 
     private fun needsPerUseAuth(alias: String): Boolean {
