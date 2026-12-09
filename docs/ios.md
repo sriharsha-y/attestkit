@@ -3,7 +3,7 @@
 Requirements: iOS 14+, a real device (App Attest doesn't run on the Simulator), and the **App Attest** capability on your App ID.
 
 **Swift Package Manager:** add `https://github.com/sriharsha-y/attestkit` and the `AttestKit` product.
-**CocoaPods:** CocoaPods trunk stopped accepting new pods in December 2026, so use `pod 'AttestKit', :git => 'https://github.com/sriharsha-y/attestkit.git', :tag => 'v0.1.0'` (once tagged). The React Native and Flutter packages bundle the iOS core and need neither.
+**CocoaPods:** CocoaPods trunk stopped accepting new pods in December 2026, so use `pod 'AttestKit', :git => 'https://github.com/sriharsha-y/attestkit.git', :tag => 'v0.1.0'`. The React Native and Flutter packages bundle the iOS core and need neither.
 
 ## Entitlement
 

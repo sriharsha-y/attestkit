@@ -8,7 +8,7 @@ dependencies:
 ```
 
 - **iOS:** set `platform :ios, '14.0'` in `ios/Podfile`. The Swift core is bundled inside the plugin.
-- **Android:** until `attestkit-android` is on Maven Central, run `cd packages/android && ./gradlew publishToMavenLocal`, add `mavenLocal()` to `allprojects.repositories` in `android/build.gradle(.kts)`, and set `minSdk = 24`.
+- **Android:** set `minSdk = 24` in `android/app/build.gradle(.kts)`. The plugin pulls `attestkit-android` from Maven Central.
 
 For the optional biometric prompt on Android, `MainActivity` must extend `FlutterFragmentActivity`.
 

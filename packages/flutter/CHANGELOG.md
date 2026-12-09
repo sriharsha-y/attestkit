@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-09)
 
 - Node.js verifier: Android Key Attestation, Play Integrity decode and policy, App Attest attestation and assertion, challenge store, device signatures, fraud metric receipt exchange.
 - Android SDK: Play Integrity standard requests, attested keys (TEE / StrongBox), request signing, optional user-auth keys with BiometricPrompt.

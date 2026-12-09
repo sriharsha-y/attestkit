@@ -2,7 +2,7 @@
 
 **Prove that API requests come from your real app on a real device.** AttestKit is an open-source toolkit for **Google Play Integrity**, **Android Key Attestation** and **Apple App Attest**, with mobile SDKs for native Android (Kotlin), native iOS (Swift), React Native and Flutter, plus a server **verifier library** and **example servers**.
 
-> Status: **0.1.0, pre-release.** APIs may change. Not yet published to Maven Central, CocoaPods, npm or pub.dev.
+> Status: **0.1.0, early release.** APIs may change before 1.0. CocoaPods trunk no longer accepts new pods, so iOS installs through Swift Package Manager or CocoaPods from git.
 
 ## Why
 
@@ -18,7 +18,7 @@ New to this? Read [How attestation works](docs/how-it-works.md).
 
 ## What's in the box
 
-| Package | Path | Install (once published) |
+| Package | Path | Install |
 |---|---|---|
 | Android SDK (Kotlin) | [`packages/android`](packages/android) | `io.github.sriharsha-y:attestkit-android` |
 | iOS SDK (Swift) | [`packages/ios`](packages/ios) | Swift Package Manager: this repo URL (or CocoaPods from git) |

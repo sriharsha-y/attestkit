@@ -8,8 +8,6 @@ dependencies {
 }
 ```
 
-Until the first release is on Maven Central, build it locally: `cd packages/android && ./gradlew publishToMavenLocal`, and add `mavenLocal()` to your repositories.
-
 ## 1. Register the device (key attestation)
 
 ```kotlin

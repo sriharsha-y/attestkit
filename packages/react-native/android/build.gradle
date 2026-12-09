@@ -26,8 +26,8 @@ android {
     }
 }
 
-// Until attestkit-android is on Maven Central, add mavenLocal() to your app's repositories
-// and run `./gradlew publishToMavenLocal` in packages/android (see docs/react-native.md).
+// attestkit-android comes from Maven Central. To try unreleased SDK changes, run
+// `./gradlew publishToMavenLocal` in packages/android and add mavenLocal() to your app's repositories.
 
 dependencies {
     implementation "com.facebook.react:react-android"

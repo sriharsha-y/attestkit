@@ -8,7 +8,7 @@ cd ios && pod install
 ```
 
 - **iOS:** nothing extra. The Swift core is bundled inside the pod.
-- **Android:** until `attestkit-android` is on Maven Central, run `cd packages/android && ./gradlew publishToMavenLocal` and add `mavenLocal()` to your app's repositories (for example an `allprojects { repositories { mavenLocal() } }` block in `android/build.gradle`).
+- **Android:** nothing extra. The module pulls `attestkit-android` from Maven Central.
 
 Works with Android Gradle Plugin 8 and 9.
 
