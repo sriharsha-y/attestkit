@@ -62,9 +62,11 @@ class _ExamplePageState extends State<ExamplePage> {
         if (Platform.isAndroid) {
           final signature = await AttestKitAndroid.signRequest(_alias, body, c['challenge'] as String);
           await _post('/v1/android/verify', {'userId': _userId.text, 'challengeId': c['challengeId'], 'body': body, 'signature': signature});
-        } else {
+        } else if (_keyId != null) {
           final assertion = await AttestKitIos.generateAssertion(_keyId!, body, c['challenge'] as String);
           await _post('/v1/ios/verify', {'userId': _userId.text, 'challengeId': c['challengeId'], 'body': body, 'assertion': assertion});
+        } else {
+          _append('Register first');
         }
       });
 

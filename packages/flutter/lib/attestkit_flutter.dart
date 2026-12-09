@@ -11,7 +11,7 @@ import 'package:flutter/services.dart';
 
 const MethodChannel _channel = MethodChannel('io.github.sriharshay.attestkit');
 
-/// Error with a stable [code] (for example `INVALID_KEY`, `USER_CANCELLED`, `PLAY_INTEGRITY_FAILED`).
+/// Error with a stable [code]; see docs/flutter.md for the codes on each platform.
 class AttestKitException implements Exception {
   AttestKitException(this.code, this.message);
 
